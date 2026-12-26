@@ -176,5 +176,8 @@ float4 shade(float2 at) {
 float4 fs(float4 pos : SV_Position) : SV_Target {
     float4 c = shade(pos.xy); float3 e = fwidth(c.rgb);
     if (max(e.x, max(e.y, e.z)) < .06) return c;
-    return (shade(pos.xy + float2(-.125, -.375)) + shade(pos.xy + float2(.375, -.125)) + shade(pos.xy + float2(-.375, .125)) + shade(pos.xy + float2(.125, .375))) * .25;
+    const float2 o[4] = { float2(-.125, -.375), float2(.375, -.125), float2(-.375, .125), float2(.125, .375) };
+    float4 acc = 0;
+    [loop] for (int i = 0; i < 4; i++) acc += shade(pos.xy + o[i]);
+    return acc * .25;
 }

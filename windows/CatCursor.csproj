@@ -21,7 +21,33 @@
     <Company>brocketdesign</Company>
     <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
   </PropertyGroup>
+  <!-- cat.hlsl is compiled here, once, so the app does not spend seconds on it at every start. -->
+  <PropertyGroup>
+    <ShaderDir>$(BaseIntermediateOutputPath)shaders\</ShaderDir>
+  </PropertyGroup>
+  <UsingTask TaskName="CompileCatShader" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <OutputFolder ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Reference Include="Microsoft.Build.Framework" />
+      <Reference Include="Microsoft.Build.Utilities.Core" />
+      <Code Type="Class" Language="cs" Source="tools\CompileCatShader.cs" />
+    </Task>
+  </UsingTask>
+  <Target Name="CompileShaders" Condition="'$(OS)' == 'Windows_NT'" BeforeTargets="PrepareResourceNames"
+          Inputs="cat.hlsl;tools\CompileCatShader.cs" Outputs="$(ShaderDir)cat_vs.cso;$(ShaderDir)cat_ps.cso">
+    <CompileCatShader Source="$(MSBuildThisFileDirectory)cat.hlsl" OutputFolder="$(ShaderDir)" />
+  </Target>
+  <Target Name="EmbedShaders" Condition="'$(OS)' == 'Windows_NT'" BeforeTargets="PrepareResourceNames" DependsOnTargets="CompileShaders">
+    <ItemGroup>
+      <EmbeddedResource Include="$(ShaderDir)cat_vs.cso" LogicalName="cat_vs.cso" />
+      <EmbeddedResource Include="$(ShaderDir)cat_ps.cso" LogicalName="cat_ps.cso" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
+    <Compile Remove="tools\**" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="WindowsFormsIntegration" />
     <EmbeddedResource Include="cat.hlsl" LogicalName="cat.hlsl" />

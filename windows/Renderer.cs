@@ -54,10 +54,9 @@ sealed unsafe class Renderer
         int hr = D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx);
         Software = hr < 0;
         if (hr < 0) Ok(D3D11CreateDevice(IntPtr.Zero, 5, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx), "Starting Direct3D 11");
-        IntPtr a = Compile("vs", "vs_4_0"), b = Compile("fs", "ps_4_0"), s;
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 12))(dev, Ptr(a), Size(a), IntPtr.Zero, &s), "Vertex shader"); vs = s;
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, Ptr(b), Size(b), IntPtr.Zero, &s), "Pixel shader"); ps = s;
-        Release(ref a); Release(ref b);
+        byte[] a = Shader("cat_vs.cso", "vs", "vs_4_0"), b = Shader("cat_ps.cso", "fs", "ps_4_0"); IntPtr s;
+        fixed (byte* p = a) Ok(((delegate* unmanaged[Stdcall]<IntPtr, void*, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 12))(dev, p, (IntPtr)a.Length, IntPtr.Zero, &s), "Vertex shader"); vs = s;
+        fixed (byte* p = b) Ok(((delegate* unmanaged[Stdcall]<IntPtr, void*, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, p, (IntPtr)b.Length, IntPtr.Zero, &s), "Pixel shader"); ps = s;
         cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * 100);
     }
     void Reset()        // the graphics driver was updated or crashed: start over
@@ -67,12 +66,15 @@ sealed unsafe class Renderer
     }
     static IntPtr Ptr(IntPtr blob) => ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr>)Fn(blob, 3))(blob);
     static IntPtr Size(IntPtr blob) => ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr>)Fn(blob, 4))(blob);
-    static IntPtr Compile(string entry, string target)
+    /// The build has already compiled the shaders into cat_vs.cso and cat_ps.cso; if they are missing, compile them now.
+    static byte[] Shader(string blob, string entry, string target)
     {
+        using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream(blob))
+            if (r != null) using (var m = new MemoryStream()) { r.CopyTo(m); return m.ToArray(); }
         byte[] src; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("cat.hlsl")) using (var m = new MemoryStream()) { r.CopyTo(m); src = m.ToArray(); }
         int hr = D3DCompile(src, (IntPtr)src.Length, "cat.hlsl", IntPtr.Zero, IntPtr.Zero, entry, target, 1 << 15, 0, out var code, out var err);
         if (hr < 0) throw new InvalidOperationException("Shader: " + (err == IntPtr.Zero ? hr.ToString("X8") : Marshal.PtrToStringAnsi(Ptr(err))));
-        Release(ref err); return code;
+        var bytes = new byte[(int)Size(code)]; Marshal.Copy(Ptr(code), bytes, 0, bytes.Length); Release(ref code); Release(ref err); return bytes;
     }
     IntPtr Buffer(int size)
     {
