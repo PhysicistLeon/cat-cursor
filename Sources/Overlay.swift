@@ -59,6 +59,7 @@ final class Overlay: NSObject {
     private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, typingHidden = false, fade: CGFloat = 1
     private var scroll: CGFloat = 0, monitors: [Any] = [], volume: Float?, volumeEvent: Float?, busyUntil: CFTimeInterval = 0, menuOpen = false, observers: [NSObjectProtocol] = []
     private var arrowSig = "", glyphSig = ""
+    private(set) var quietFullscreen = false
     let yarn = Yarn(), power = PowerLayer()
     /// Self-test only: replaces the real mouse.
     var script: ((Double) -> MouseSample?)?
@@ -123,6 +124,7 @@ final class Overlay: NSObject {
     /// Things that only need checking a few times a second.
     private func slowPoll() {
         if let v = SystemVolume.read() { if let o = volume, abs(o - v) > 0.004 { volumeEvent = v }; volume = v }
+        quietFullscreen = model.quietFullscreen && Fullscreen.active()
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         menuOpen = list.contains { ($0[kCGWindowLayer as String] as? Int) == 101 }
         // Only the arrow is replaced. Text, hand and resize pointers carry meaning, so show those as they are.
@@ -155,7 +157,7 @@ final class Overlay: NSObject {
         follower.size = k; follower.allowSleep = model.naps; follower.toy = model.toy
         let wasP = follower.pos
         follower.step(dt, m)
-        if script == nil, let c = follower.cue { model.sound(c) }
+        if script == nil, !quietFullscreen, let c = follower.cue { model.sound(c) }
 
         // Step aside while typing, like the normal pointer does.
         let kc = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
@@ -172,17 +174,17 @@ final class Overlay: NSObject {
             win.setFrame(CGRect(x: follower.pos.x - CGFloat(originU.x) * q, y: follower.pos.y - CGFloat(originU.y) * q, width: sz.width * r, height: sz.height * r), display: false)
         } else if win.frame.size != sz { win.setFrame(CGRect(origin: o, size: sz), display: false) }
         else if o != win.frame.origin { win.setFrameOrigin(o) }
-        cat.render(follower.anim, model.current)
-        power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
+        cat.render(follower.anim, model.current, effects: !quietFullscreen)
+        if quietFullscreen { if power.showing { power.hide() } } else { power.step(dt, model.current, follower, k: q, alpha: win.alphaValue) }
 
         let showDot = model.showDot && model.hidePointer && !typingHidden
         dotWin.alphaValue = showDot ? 1 : 0
         dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
-        yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
+        if quietFullscreen { yarn.setQuiet(true) } else { yarn.setQuiet(false); yarn.step(dt, pointer: m.p, held: m.left, catDrag: false) }
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
-        let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing && follower.anim.act != .play
-        let want: Float = follower.anim.act == .sleep && follower.idle > 45 ? 15 : (quiet ? 30 : 60)
+        let resting = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing && follower.anim.act != .play
+        let want: Float = follower.anim.act == .sleep && follower.idle > 45 ? 15 : (resting ? 30 : 60)
         if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, want), maximum: want == 60 ? 120 : want, preferred: want) }
     }
 
@@ -192,21 +194,28 @@ final class Overlay: NSObject {
 /// A ball of yarn that lives on the screen. Drag it, throw it, or let the cat bump into it.
 final class Yarn: NSObject {
     private var win: NSWindow?, view: YarnView?
-    private var c = CGPoint.zero, v = CGVector.zero, spin: CGFloat = 0, grabbed = false, lastP = CGPoint.zero
+    private var c = CGPoint.zero, v = CGVector.zero, spin: CGFloat = 0, grabbed = false, lastP = CGPoint.zero, quietHidden = false
     private let r: CGFloat = 17
     var moving: Bool { win != nil && (grabbed || hypot(v.dx, v.dy) > 3) }
     var present: Bool { win != nil }
 
-    func toss(from p: CGPoint) {
+    func toss(from p: CGPoint, quiet: Bool = false) {
         if win == nil {
             let w = overlayWindow(CGSize(width: 64, height: 64), level: 2000); w.ignoresMouseEvents = false
             let y = YarnView(frame: CGRect(x: 0, y: 0, width: 64, height: 64)); y.owner = self
             w.contentView = y; win = w; view = y
         }
         c = CGPoint(x: p.x, y: p.y); v = CGVector(dx: .random(in: 380...620) * (Bool.random() ? 1 : -1), dy: .random(in: -300...300))
-        win?.orderFrontRegardless(); place()
+        quietHidden = quiet
+        if quiet { win?.orderOut(nil) } else { win?.orderFrontRegardless() }
+        place()
     }
-    func remove() { win?.orderOut(nil); win = nil; view = nil }
+    func setQuiet(_ quiet: Bool) {
+        if win == nil || quietHidden == quiet { quietHidden = quiet; return }
+        quietHidden = quiet
+        if quiet { win?.orderOut(nil) } else { place(); win?.orderFrontRegardless() }
+    }
+    func remove() { win?.orderOut(nil); win = nil; view = nil; quietHidden = false }
     func recolor() { view?.needsDisplay = true }
     func grab() { grabbed = true; v = .zero }
     private func place() { win?.setFrameOrigin(CGPoint(x: c.x - 32, y: c.y - 32)) }

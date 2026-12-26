@@ -114,6 +114,7 @@
     "cursor.dot": "Точка в месте клика",
     "cursor.typing": "Уходит, пока я печатаю",
     "cursor.naps": "Спит, когда я отошёл",
+    "cursor.quiet": "Тихо в полноэкранных приложениях",
     "cursor.sounds": "Звуки",
     "cursor.volume": "Громкость",
     "cursor.login": "Открывать при входе",

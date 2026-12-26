@@ -13,6 +13,9 @@ enum SelfTest {
         func at(_ x: CGFloat, _ y: CGFloat) -> MouseSample { var m = MouseSample(); m.p = CGPoint(x: x, y: y); return m }
         func fresh() -> Follower { let f = Follower(); f.size = 0.72; f.jump(to: CGPoint(x: 500, y: 500)); _ = run(1.5, f) { _, _ in at(500, 500) }; return f }
 
+        let display = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        check("a full-screen window covers the display", Fullscreen.covers(display, display))
+        check("a window above the Dock is not full screen", !Fullscreen.covers(CGRect(x: 0, y: 0, width: 1920, height: 1040), display))
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
         let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
         check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)
@@ -114,6 +117,7 @@ enum SelfTest {
                 check("the language is remembered", { _ = Model(); return Lang.now?.id == l?.id }()); let had = Lang.all.count; _ = try? Lang.add(u); check("adding it again replaces it", Lang.all.count == had)
                 try? FileManager.default.removeItem(at: Lang.folder); m.language = ""
                 check("yarn is the first design", m.look == .yarn); m.look = .parts; check("the chosen design is remembered", Model().look == .parts); m.look = .yarn
+                let q = Model(); q.quietFullscreen = false; check("quiet full-screen is remembered", !Model().quietFullscreen); q.quietFullscreen = true
                 var gone = 0; let bar = NSStatusBar.system.statusItem(withLength: 24); var p: MenuPanel? = bar.button.map { MenuPanel(CatMenu(model: m, yarnOut: false, throwYarn: {}, customize: {}, quit: {}), under: $0) { gone += 1 } }
                 let z = p?.frame.size ?? .zero; check("the menu has a size and can take keys", z.width == 336 && z.height > 400 && z.height < 620 && p?.canBecomeKey == true, "\(z)")
                 p?.close(); p?.close(); check("the menu closes once", gone == 1, "\(gone)"); p = nil; NSStatusBar.system.removeStatusItem(bar)

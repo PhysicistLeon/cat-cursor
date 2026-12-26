@@ -64,7 +64,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel = p; p.makeKeyAndOrderFront(nil); DispatchQueue.main.async { p.makeFirstResponder(nil); b.highlight(self.panel != nil) }      // no ring around the first slider until Tab is pressed
     }
     @objc func toggle() { model.enabled.toggle() }
-    @objc func yarn() { overlay.yarn.present ? overlay.yarn.remove() : overlay.yarn.toss(from: NSEvent.mouseLocation) }
+    @objc func yarn() { overlay.yarn.present ? overlay.yarn.remove() : overlay.yarn.toss(from: NSEvent.mouseLocation, quiet: overlay.quietFullscreen) }
 
     @objc func openStudio() {
         if window == nil {
