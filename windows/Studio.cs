@@ -60,7 +60,12 @@ sealed class Studio : Window
     readonly ScrollViewer shelf = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, panel = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed; readonly List<Button> looks = new List<Button>();
     static readonly string[,] Names = { { "edit.coat", "coat" }, { "edit.face", "pupilSize" }, { "edit.shape", "ears" }, { "edit.extras", "extras" }, { "edit.sticker", "edge" }, { "tab.cursor", "size" } }; static readonly int[] Tabs = { 0, 1, 2, 3, 4, 5 };
+    static readonly (string family, string key)[] SoundItems = {
+        ("tap", "move.leftPaw"), ("tap2", "move.rightPaw"), ("roll", "move.roll"), ("purr", "move.purr"), ("fall", "move.fall"),
+        ("voice-cat", "animal.cat"), ("voice-fox", "animal.fox"), ("voice-bunny", "animal.bunny"), ("voice-bear", "animal.bear"), ("voice-dog", "animal.dog"), ("voice-picture", "animal.picture")
+    };
     readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>();
+    readonly HashSet<string> openSounds = new HashSet<string>();
     WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = ""; Button globe; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>();
 
     public Studio(Model m, int firstTab = 0)
@@ -380,10 +385,70 @@ sealed class Studio : Window
         Check(L("cursor.quiet"), () => c.quietFullscreen, v => { c.quietFullscreen = v; model.SaveSoon(); }); Line();
         Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
         vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds; Line();
+        Head(L("sound.title")); Note(L("sound.note"));
+        foreach (var item in SoundItems) SoundRow(item.family, item.key);
+        Line();
         Check(L("cursor.login"), () => model.AtLogin, v => { try { model.AtLogin = v; } catch (Exception e) when (e is UnauthorizedAccessException || e is System.Security.SecurityException) { System.Windows.MessageBox.Show(this, L("cursor.loginRefused", "reason", e.Message), "Cat Cursor"); } Fill(); }); Line();
         Head(L("cursor.reactsTitle"));
         Note(string.Join("\n", new[] { "click", "drag", "scroll", "volume", "gentle", "hard", "opening", "alone" }.Select(k => L("reacts." + k))));
         Note(L("cursor.shortcut", "keys", "Ctrl + Alt + Shift + C"));
+    }
+
+    void SoundRow(string family, string key)
+    {
+        var sw = new PlaySwitch(model, L(key)) { Margin = new Thickness(0, 0, 0, 2), IsChecked = model.SoundEnabled(family) };
+        sw.Click += (o, e) => { bool on = sw.IsChecked == true; model.SetSoundEnabled(family, on); if (on) model.PreviewFamily(family); };
+        side.Children.Add(sw);
+        var variants = Sounds.Families.TryGetValue(family, out var list) ? list : new[] { family };
+        bool open = openSounds.Contains(family);
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, open ? 2 : 9) };
+        var listen = Pill("sound.listen", () => model.PreviewFamily(family), false);
+        listen.Background = Toy.B("000000", 0.08); line.Children.Add(listen);
+        var more = Pill("", () => { if (!openSounds.Remove(family)) openSounds.Add(family); ReloadCursor(); }, false);
+        more.Content = L("sound.variants") + " " + (open ? "▾" : "▸") + " (" + variants.Length + ")";
+        more.Background = Toy.B("000000", 0.08); more.Margin = new Thickness(6, 0, 0, 0); line.Children.Add(more);
+        side.Children.Add(line);
+        if (!open) return;
+        for (int i = 0; i < variants.Length; i++) SoundVariantRow(variants[i], i + 1);
+    }
+
+    void SoundVariantRow(string variant, int number)
+    {
+        string label = L("sound.variant", "n", number.ToString());
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(22, 0, 0, 2) };
+        var play = Pill("", () => model.PreviewVariant(variant), false);
+        play.Content = "▶"; play.ToolTip = L("sound.play"); AutomationProperties.SetName(play, L("sound.play") + ": " + label);
+        play.Background = Toy.B("000000", 0.08); head.Children.Add(play);
+        head.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) });
+        var sw = new PlaySwitch(model, "", true) { IsChecked = model.VariantEnabled(variant), Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetName(sw, label);
+        sw.Click += (o, e) => { bool on = sw.IsChecked == true; model.SetVariantEnabled(variant, on); if (on) model.PreviewVariant(variant); };
+        head.Children.Add(sw);
+        side.Children.Add(head);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(58, 0, 0, 10) };
+        bool custom = model.set.customSounds.ContainsKey(variant);
+        var pick = Pill(custom ? "sound.change" : "sound.custom", () => ChooseSound(variant), false);
+        pick.Background = Toy.B("000000", 0.08); tools.Children.Add(pick);
+        if (custom)
+        {
+            var reset = Pill("sound.restore", () => { model.ClearSound(variant); ReloadCursor(); }, false);
+            reset.Background = Toy.B("000000", 0.08); reset.Margin = new Thickness(6, 0, 0, 0); tools.Children.Add(reset);
+        }
+        side.Children.Add(tools);
+    }
+
+    void ReloadCursor()
+    {
+        double y = panel.VerticalOffset; form = ""; Fill();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => panel.ScrollToVerticalOffset(y)));
+    }
+
+    void ChooseSound(string family)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = L("sound.pick"), Filter = "WAV|*.wav" };
+        if (d.ShowDialog(this) != true) return;
+        try { model.UseSound(family, d.FileName); ReloadCursor(); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is System.IO.InvalidDataException) { Tell(L("sound.bad")); }
     }
 
     void ToyTiles()
@@ -413,6 +478,8 @@ sealed class Studio : Window
     }
     public static int Count(FrameworkElement e, string tag) => Inside(e).Count(x => x is Button && (x.Tag as string) == tag);
     public void OpenTab(int i) => Tab(i);
+    public void ScrollCursor(double y) => panel.ScrollToVerticalOffset(y);
+    public void ExpandSound(string family) { openSounds.Add(family); ReloadCursor(); }
     public void Dress(string look) { foreach (var b in looks) if ((string)b.Tag == look) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
     public void OpenLanguages(bool open) { if (open) globe.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); else talk.IsOpen = false; }
     public bool LanguagesOpen => talk.IsOpen;

@@ -24,6 +24,8 @@ sealed class Settings
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, quietFullscreen = true, sounds = true;
     public double size = 72, opacity = 1, soundVolume = 0.5;
+    public List<string> disabledSounds = new List<string>(), disabledVariants = new List<string>();
+    public Dictionary<string, string> customSounds = new Dictionary<string, string>();
 }
 
 sealed class Model
@@ -45,6 +47,9 @@ sealed class Model
         var js = new JavaScriptSerializer(); string s = Path.Combine(Store.Folder, "settings.json"), l = Path.Combine(Store.Folder, "styles.json");
         try { if (File.Exists(s)) set = js.Deserialize<Settings>(File.ReadAllText(s)) ?? set; } catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IOException) { }
         set.size = Math.Max(36, Math.Min(150, set.size)); set.opacity = Math.Max(0.3, Math.Min(1, set.opacity)); set.soundVolume = Math.Max(0.05, Math.Min(1, set.soundVolume));
+        if (set.disabledSounds == null) set.disabledSounds = new List<string>();
+        if (set.disabledVariants == null) set.disabledVariants = new List<string>();
+        if (set.customSounds == null) set.customSounds = new Dictionary<string, string>();
         Lang.Use(set.language); Red = set.look != "parts";
         try { if (File.Exists(l)) custom.AddRange(js.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(l)).Select(Style.FromJson)); }
         catch (Exception e) when (!(e is OutOfMemoryException)) { custom.Clear(); try { File.Copy(l, Path.Combine(Store.Folder, "styles-unreadable-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".json")); } catch (IOException) { } }
@@ -78,7 +83,50 @@ sealed class Model
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
-    public void Sound(Act a) { if (set.sounds) Sounds.Play(a, now.animal, set.soundVolume); }
+    public bool SoundEnabled(string family) => !set.disabledSounds.Contains(family);
+    public bool VariantEnabled(string variant) => !set.disabledVariants.Contains(variant);
+    public string CustomSoundPath(string key) => set.customSounds.TryGetValue(key, out var n) ? Path.Combine(Store.Folder, n) : null;
+    public void SetSoundEnabled(string family, bool on)
+    {
+        if (on) set.disabledSounds.Remove(family); else if (!set.disabledSounds.Contains(family)) set.disabledSounds.Add(family);
+        SaveSoon();
+    }
+    public void SetVariantEnabled(string variant, bool on)
+    {
+        if (on) set.disabledVariants.Remove(variant); else if (!set.disabledVariants.Contains(variant)) set.disabledVariants.Add(variant);
+        SaveSoon();
+    }
+    public void UseSound(string key, string file)
+    {
+        Sounds.ValidateWav(file);
+        string name = "sound-" + Guid.NewGuid().ToString("N") + ".wav";
+        File.Copy(file, Path.Combine(Store.Folder, name));
+        set.customSounds[key] = name; set.disabledVariants.Remove(key); set.disabledSounds.Remove(key); SaveSoon(); PreviewVariant(key);
+    }
+    public void ClearSound(string key) { if (set.customSounds.Remove(key)) SaveSoon(); }
+    public void PreviewFamily(string family)
+    {
+        var all = Sounds.Families.TryGetValue(family, out var list) ? list : new[] { family };
+        var enabled = all.Where(VariantEnabled).ToArray();
+        string variant = Sounds.Pick(family, enabled.Length > 0 ? enabled : all);
+        if (variant != null) PreviewVariant(variant);
+    }
+    public void PreviewVariant(string variant)
+    {
+        var path = CustomSoundPath(variant);
+        Sounds.Preview(variant, path != null && File.Exists(path) ? path : null, set.soundVolume);
+    }
+    public void Sound(Act a)
+    {
+        if (!set.sounds) return;
+        string family = Sounds.Name(a, now.animal); if (family == null || !SoundEnabled(family)) return;
+        var all = Sounds.Families.TryGetValue(family, out var list) ? list : new[] { family };
+        var enabled = all.Where(VariantEnabled).ToArray();
+        if (enabled.Length == 0) return;
+        string variant = Sounds.Pick(family, enabled); if (variant == null) return;
+        var path = CustomSoundPath(variant);
+        Sounds.Play(family, variant, path != null && File.Exists(path) ? path : null, set.soundVolume);
+    }
 
     public void SaveSoon() { if (saving == null) saving = new Timer(_ => Save()); saving.Change(400, Timeout.Infinite); }
     public void Save()

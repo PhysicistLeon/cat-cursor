@@ -79,6 +79,14 @@ enum SelfTest {
         check("hard shake sounds once", cues(1.6) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) } == [.fall])
         check("moving and resting are silent", cues(60) { t, _ in at(500 + min(400, 300 * t), 500) }.isEmpty)
         let broken = Sounds.shared.broken(); check("every sound file plays", broken.isEmpty, broken.joined(separator: " "))
+        let fams = ["tap", "tap2", "roll", "purr", "fall"] + Animal.allCases.map { "voice-\($0.rawValue)" }
+        var noRepeat = true, allVariants = true
+        for fam in fams {
+            var prev = "", all = Set<String>()
+            for _ in 0..<40 { let n = Sounds.pick(fam); if n == prev { noRepeat = false }; prev = n; all.insert(n) }
+            if all.count != (Sounds.families[fam]?.count ?? 0) { allVariants = false }
+        }
+        check("sound variants never repeat twice in a row", noRepeat && allVariants)
         for _ in 0..<200 { let r = Style.random(); if (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(r))) != r { check("style round trip", false) } }
         f = fresh(); _ = run(0.6, f) { _, _ in at(900, 500) }; _ = run(1.5, f) { _, _ in at(900, 500) }
         check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")

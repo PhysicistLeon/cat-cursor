@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import ServiceManagement
+import UniformTypeIdentifiers
 
 final class Model: ObservableObject {
     /// Tests set CATCURSOR_DIR and get their own settings, so they never touch the real ones.
@@ -18,6 +19,9 @@ final class Model: ObservableObject {
     @Published var quietFullscreen: Bool { didSet { d.set(quietFullscreen, forKey: "quietFullscreen") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var soundVolume: Double { didSet { d.set(soundVolume, forKey: "soundVolume") } }
+    @Published var disabledSounds: [String] { didSet { d.set(disabledSounds, forKey: "disabledSounds") } }
+    @Published var disabledVariants: [String] { didSet { d.set(disabledVariants, forKey: "disabledVariants") } }
+    @Published var customSounds: [String: String] { didSet { d.set(customSounds, forKey: "customSounds") } }
     @Published var language: String { didSet { d.set(language, forKey: "language"); Lang.use(language); onLanguage?() } }     // "" follows the computer
     @Published var look: Look { didSet { d.set(look.rawValue, forKey: "look"); Look.now = look; onLook?() } }
     @Published var toy: Plaything { didSet { d.set(toy.rawValue, forKey: "toy") } }      // what it plays with when left alone
@@ -26,11 +30,14 @@ final class Model: ObservableObject {
     private var saving: DispatchWorkItem?
 
     init() {
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "quietFullscreen": true, "sounds": true, "soundVolume": 0.5])
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "quietFullscreen": true, "sounds": true, "soundVolume": 0.5, "disabledSounds": [String](), "disabledVariants": [String](), "customSounds": [String: String]()])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
         size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps"); quietFullscreen = d.bool(forKey: "quietFullscreen")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
+        disabledSounds = d.stringArray(forKey: "disabledSounds") ?? []
+        disabledVariants = d.stringArray(forKey: "disabledVariants") ?? []
+        customSounds = d.dictionary(forKey: "customSounds") as? [String: String] ?? [:]
         look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn
         language = d.string(forKey: "language") ?? ""; Lang.use(language); Look.now = look
         if let x = try? Data(contentsOf: file) {
@@ -89,7 +96,49 @@ final class Model: ObservableObject {
             do { if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { loginError = error.localizedDescription }
         }
     }
-    func sound(_ a: Act) { if sounds { Sounds.shared.play(a, current.animal, volume: soundVolume) } }
+    func soundEnabled(_ family: String) -> Bool { !disabledSounds.contains(family) }
+    func setSound(_ family: String, on: Bool) {
+        if on { disabledSounds.removeAll { $0 == family } }
+        else if !disabledSounds.contains(family) { disabledSounds.append(family) }
+    }
+    func variantEnabled(_ variant: String) -> Bool { !disabledVariants.contains(variant) }
+    func setVariant(_ variant: String, on: Bool) {
+        if on { disabledVariants.removeAll { $0 == variant } }
+        else if !disabledVariants.contains(variant) { disabledVariants.append(variant) }
+    }
+    func customSoundPath(_ key: String) -> URL? {
+        guard let n = customSounds[key] else { return nil }
+        let u = Store.folder.appendingPathComponent(n)
+        return FileManager.default.fileExists(atPath: u.path) ? u : nil
+    }
+    func chooseSound(_ key: String) {
+        let p = NSOpenPanel(); p.allowedContentTypes = [.wav]; p.message = L("sound.pick")
+        guard p.runModal() == .OK, let u = p.url else { return }
+        guard Sounds.validWav(u) else { tell(L("sound.bad")); return }
+        let name = "sound-" + UUID().uuidString + ".wav"
+        do {
+            try FileManager.default.createDirectory(at: Store.folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: u, to: Store.folder.appendingPathComponent(name))
+            customSounds[key] = name; disabledVariants.removeAll { $0 == key }; disabledSounds.removeAll { $0 == key }; previewVariant(key)
+        } catch { NSAlert(error: error).runModal() }
+    }
+    func clearSound(_ key: String) { customSounds.removeValue(forKey: key) }
+    func previewVariant(_ variant: String) {
+        Sounds.shared.preview(variant: variant, custom: customSoundPath(variant)?.path, volume: soundVolume)
+    }
+    func previewFamily(_ family: String) {
+        let all = Sounds.families[family] ?? [family]
+        let on = all.filter { variantEnabled($0) }
+        previewVariant(Sounds.pick(family, among: on.isEmpty ? all : on))
+    }
+    func sound(_ a: Act) {
+        guard sounds, let f = Sounds.name(a, current.animal), soundEnabled(f) else { return }
+        let all = Sounds.families[f] ?? [f]
+        let on = all.filter { variantEnabled($0) }
+        guard !on.isEmpty else { return }
+        let v = Sounds.pick(f, among: on)
+        Sounds.shared.play(family: f, variant: v, custom: customSoundPath(v)?.path, volume: soundVolume)
+    }
     private func changed() { onStyle?() }
     private func scheduleSave() {
         saving?.cancel(); let w = DispatchWorkItem { [weak self] in self?.save() }; saving = w

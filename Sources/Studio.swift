@@ -270,8 +270,49 @@ struct StyleEditor: View {
 
 struct CursorSettings: View {
     @ObservedObject var model: Model
+    @State private var openSounds: Set<String> = []
+    private static let soundItems: [(String, String)] = [
+        ("tap", "move.leftPaw"), ("tap2", "move.rightPaw"), ("roll", "move.roll"), ("purr", "move.purr"), ("fall", "move.fall"),
+        ("voice-cat", "animal.cat"), ("voice-fox", "animal.fox"), ("voice-bunny", "animal.bunny"), ("voice-bear", "animal.bear"), ("voice-dog", "animal.dog"), ("voice-picture", "animal.picture")
+    ]
     private func slider(_ t: String, _ p: Bit, _ b: Binding<Double>, _ r: ClosedRange<Double>, _ done: (() -> Void)? = nil) -> some View { PlaySlider(label: L(t), part: p, look: model.look, style: model.current, range: r, value: b, done: done) }
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(isOn: b) { Text(L(t)) }.toggleStyle(PlayToggle(look: model.look, style: model.current)) }
+    private func soundGroup(_ family: String, _ key: String) -> some View {
+        let list = Sounds.families[family] ?? [family], open = openSounds.contains(family)
+        return VStack(alignment: .leading, spacing: 5) {
+            Toggle(isOn: Binding(get: { model.soundEnabled(family) }, set: { on in model.setSound(family, on: on); if on { model.previewFamily(family) } })) { Text(L(key)) }
+                .toggleStyle(PlayToggle(look: model.look, style: model.current))
+            HStack(spacing: 6) {
+                Button(L("sound.listen")) { model.previewFamily(family) }
+                    .buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
+                Button(L("sound.variants") + " " + (open ? "▾" : "▸") + " (\(list.count))") {
+                    if open { openSounds.remove(family) } else { openSounds.insert(family) }
+                }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
+            }
+            if open { ForEach(Array(list.enumerated()), id: \.offset) { i, variant in soundVariant(variant, i + 1) } }
+        }.padding(.bottom, 4)
+    }
+    private func soundVariant(_ variant: String, _ number: Int) -> some View {
+        let label = L("sound.variant", ["n": "\(number)"])
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Button("▶") { model.previewVariant(variant) }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
+                    .help(L("sound.play")).accessibilityLabel(L("sound.play") + ": " + label)
+                Text(label)
+                Spacer(minLength: 0)
+                Toggle(isOn: Binding(get: { model.variantEnabled(variant) }, set: { on in model.setVariant(variant, on: on); if on { model.previewVariant(variant) } })) { EmptyView() }
+                    .labelsHidden().toggleStyle(PlayToggle(look: model.look, style: model.current)).accessibilityLabel(label)
+            }
+            HStack(spacing: 6) {
+                Button(L(model.customSounds[variant] == nil ? "sound.custom" : "sound.change")) { model.chooseSound(variant) }
+                    .buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
+                if model.customSounds[variant] != nil {
+                    Button(L("sound.restore")) { model.clearSound(variant) }
+                        .buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
+                }
+            }.padding(.leading, 34)
+        }.padding(.leading, 8)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             slider("cursor.size", .size, $model.size, 36...150); slider("cursor.opacity", .opacity, $model.opacity, 0.3...1)
@@ -286,6 +327,10 @@ struct CursorSettings: View {
             Divider()
             toggle("cursor.sounds", Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) }))
             slider("cursor.volume", .volume, $model.soundVolume, 0.05...1) { model.sound(.meow) }.disabled(!model.sounds).opacity(model.sounds ? 1 : 0.45)
+            Divider()
+            Text(L("sound.title")).font(.system(size: 12.5, weight: .bold))
+            Text(L("sound.note")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) { ForEach(Array(Self.soundItems.enumerated()), id: \.offset) { _, item in soundGroup(item.0, item.1) } }
             Divider()
             toggle("cursor.login", Binding(get: { model.atLogin }, set: { model.atLogin = $0 }))
             if let e = model.loginError { Text(e).font(.system(size: 11)).foregroundStyle(.red) }
