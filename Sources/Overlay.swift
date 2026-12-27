@@ -172,6 +172,7 @@ final class Overlay: NSObject {
                 follower.anim.say = L("rest.message", ["minutes": "\(rest.minutes)"])
                 follower.anim.sayMax = 8; follower.anim.sayLeft = 8
                 follower.anim.play(.meow, restart: true)
+                model.sound(.meow)
                 rest.clear()
             }
         }

@@ -130,6 +130,7 @@ sealed class Overlay
                         follower.anim.say = Lang.L("rest.message", "minutes", rest.Minutes.ToString());
                         follower.anim.sayMax = 8f; follower.anim.sayLeft = 8f;
                         follower.anim.play(Act.meow, true);
+                        model.Sound(Act.meow);
                         rest.Clear();
                     }
                 }
