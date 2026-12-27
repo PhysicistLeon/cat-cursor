@@ -45,10 +45,18 @@ jobs:
           Start-Process $e -Wait; "copies after opening it twice: " + (Get-Process 'Cat Cursor').Count
           $p.Kill(); Start-Sleep 2; $left = @(Get-Process 'Cat Cursor' -ErrorAction SilentlyContinue).Count; "copies after it was killed: $left"
           if ($left) { exit 1 }
+      - name: Build assistant plugin
+        run: |
+          git clone --depth 1 --branch main https://github.com/PhysicistLeon/cat-cursor-assistant "${{ github.workspace }}\..\cat-cursor-assistant"
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet build "${{ github.workspace }}\..\cat-cursor-assistant\CatCursor.Assistant.csproj" -c Release -o out/plugins -nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem out/plugins | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows
           path: |
             windows/out/Cat Cursor.exe
+            windows/out/plugins
             shots
