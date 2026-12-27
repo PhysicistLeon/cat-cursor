@@ -46,6 +46,11 @@ static class SelfTest
             Still.Live(shot, reminded, Style.Builtins[0], 1f, -Effects.Pad, -Effects.Pad); Check("rest reminder draws a speech bubble", Effects.Active(reminded));
             if (Environment.GetEnvironmentVariable("CATCURSOR_SNAP_REMINDER") is string snap) shot.bmp.Save(snap, ImageFormat.Png);
         }
+        using (var layer = new BubbleLayer())
+        {
+            using (var preview = layer.Preview("Ты за компьютером\nуже 25 минут.\nМожет, стоит отдохнуть?", 35f, 1f, 620)) Check("screen-sized speech bubble has text", preview.Width > 100 && preview.Height > 100);
+            if (Environment.GetEnvironmentVariable("CATCURSOR_SNAP_BUBBLE") is string snap2) using (var p = layer.Preview("Ты за компьютером\nуже 25 минут.\nМожет, стоит отдохнуть?", 35f, 1f, 620)) p.Save(snap2, ImageFormat.Png);
+        }
         var f = Fresh(); Check("settles to idle", f.anim.act == Act.idle, f.anim.act);
         var paw = Rig.ProjectGround(M.cos(f.anim.heading) * 33, M.sin(f.anim.heading) * 33);
         Check("paws rest on the pointer", M.hypot(f.pos.x + paw.x * 0.72 - 500, f.pos.y + paw.y * 0.72 - 501) < 2);
@@ -127,6 +132,14 @@ static class SelfTest
         Check("my own sound can be loaded", Sounds.ValidFile(sm2.CustomSoundPath("voice-cat-2")));
         sm2.ClearSound("voice-cat-2"); sm2.SetSoundEnabled("roll", true); sm2.SetVariantEnabled("voice-cat-3", true); sm2.Save(); var sm3 = new Model();
         Check("default sounds can be restored", sm3.SoundEnabled("roll") && sm3.VariantEnabled("voice-cat-3") && sm3.CustomSoundPath("voice-cat-2") == null);
+        var exp = new Model(); exp.set.messageSize = 2.1; exp.set.soundVolume = 0.4; exp.set.disabledVariants.Add("tap-2"); exp.Select("marmalade"); exp.Edit(x => x.fur = "123456"); exp.Edit(x => x.name = "Shared");
+        File.Copy(goodWav, Path.Combine(Store.Folder, "sound-test.wav"), true); exp.set.customSounds["voice-cat"] = "sound-test.wav";
+        string archive = Path.Combine(Store.Folder, "pet.catcursor"); PetArchive.Export(exp, archive);
+        var imp = new Model(); imp.set.messageSize = 0.9; imp.set.soundVolume = 0.9; PetArchive.Import(imp, archive);
+        bool petOk = Math.Abs(imp.set.messageSize - 2.1) < 0.01 && Math.Abs(imp.set.soundVolume - 0.4) < 0.01 && imp.Current.name == "Shared" && imp.Current.fur == "123456" && imp.set.customSounds.ContainsKey("voice-cat") && File.Exists(Path.Combine(Store.Folder, imp.set.customSounds["voice-cat"])) && imp.set.disabledVariants.Contains("tap-2");
+        Check("pet archive restores settings, style and sounds", petOk, $"msg={imp.set.messageSize} vol={imp.set.soundVolume} style={imp.Current.name}/{imp.Current.fur} custom={imp.custom.Count}:{string.Join(",", imp.custom.Select(x => x.name + "/" + x.fur))} sounds={imp.set.customSounds.Count} variants={string.Join(",", imp.set.disabledVariants)}");
+        string badArchive = Path.Combine(Store.Folder, "bad.catcursor"); File.WriteAllText(badArchive, "not a pet archive"); bool badRejected = false; try { PetArchive.Import(imp, badArchive); } catch { badRejected = true; }
+        Check("refuses a broken pet archive", badRejected);
         var en = Lang.English.texts; var ids = Lang.All.Where(l => l.file == null).Select(l => l.id).ToArray(); Check("ships five languages", new[] { "en", "zh-Hans", "fr", "ja", "es" }.All(ids.Contains), string.Join(" ", ids));
         foreach (var l in Lang.All.Where(l => l.file == null && l.id != "en")) { var gone = en.Keys.Where(k => Language.Base(k) == k && !l.texts.ContainsKey(k)).ToArray(); Check(l.code + " is complete", gone.Length == 0, string.Join(" ", gone)); }
         var need = Enum.GetNames(typeof(Act)).Select(x => "move." + x).Concat(Enum.GetNames(typeof(Plaything)).Select(x => "toy." + x)).Concat(Enum.GetNames(typeof(Animal)).Select(x => "animal." + x)).Concat(Enum.GetNames(typeof(Pattern)).Select(x => "pattern." + x)).Concat(Enum.GetNames(typeof(Accessory)).Select(x => "wear." + x)).Concat(Style.Builtins.Select(x => "style." + x.id)).Where(k => !en.ContainsKey(k)).ToArray(); Check("every move and style has a text", need.Length == 0, string.Join(" ", need));

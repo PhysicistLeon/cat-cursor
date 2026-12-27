@@ -78,6 +78,7 @@ sealed class Animator
     public float rollAngle, rollSpeed = 5, loudness = 0.7f;
     public string say; public float sayLeft, sayMax;      // a custom speech bubble, such as the rest reminder
     public float bubbleScale = 1f;                        // user's message size setting
+    public bool separateBubble;                           // the host draws the bubble in its own pixel-sized window
     float blinkAt = 2, twitchAt = 3;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops

@@ -114,7 +114,7 @@ sealed class Studio : Window
         delete = Pill("gallery.delete", AskDelete);
         var bar = new DockPanel { Margin = new Thickness(20, 12, 20, 8), LastChildFill = false };
         var styles = new TextBlock { FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }; words.Add(() => styles.Text = L("gallery.title")); bar.Children.Add(styles);
-        foreach (var b in new[] { delete, Pill("gallery.copy", model.Duplicate), Pill("gallery.surprise", () => model.Add(Skin.Surprise())) }) { b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
+        foreach (var b in new[] { delete, Pill("gallery.copy", model.Duplicate), Pill("gallery.surprise", () => model.Add(Skin.Surprise())), Pill("gallery.import", ImportPet), Pill("gallery.share", SharePet) }) { b.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
         shelf.Content = gallery; shelf.PreviewMouseWheel += (o, e) => { shelf.ScrollToHorizontalOffset(shelf.HorizontalOffset - e.Delta); e.Handled = true; };
         var foot = new StackPanel(); foot.Children.Add(bar); foot.Children.Add(shelf);
 
@@ -243,6 +243,23 @@ sealed class Studio : Window
         }
         Fill();
     }
+    void SharePet()
+    {
+        string name = model.Current.Title ?? "pet"; foreach (char c in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(c, '_'); if (name.Length > 60) name = name.Substring(0, 60);
+        var d = new Microsoft.Win32.SaveFileDialog { Title = L("gallery.share"), Filter = "Cat Cursor|*.catcursor", FileName = name.Trim() + ".catcursor" };
+        if (d.ShowDialog(this) != true) return;
+        try { PetArchive.Export(model, d.FileName); Tell(L("pet.shared")); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { Tell(L("pet.bad")); }
+    }
+
+    void ImportPet()
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = L("gallery.import"), Filter = "Cat Cursor|*.catcursor" };
+        if (d.ShowDialog(this) != true) return;
+        try { PetArchive.Import(model, d.FileName); listed = form = ""; Refresh(); Tell(L("pet.done")); }
+        catch (Exception e) when (!(e is OutOfMemoryException)) { Tell(L("pet.bad")); }
+    }
+
     void AskDelete()
     {
         var s = model.Current;

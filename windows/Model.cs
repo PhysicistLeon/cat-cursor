@@ -90,6 +90,19 @@ sealed class Model
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
+    public void ApplySettings(Settings s)
+    {
+        if (s == null) return;
+        s.size = Math.Max(36, Math.Min(150, s.size)); s.opacity = Math.Max(0.3, Math.Min(1, s.opacity)); s.messageSize = Math.Max(0.75, Math.Min(2.5, s.messageSize)); s.soundVolume = Math.Max(0.05, Math.Min(1, s.soundVolume));
+        s.breakAfter = Math.Max(5, Math.Min(180, s.breakAfter)); s.breakReset = Math.Max(1, Math.Min(10, s.breakReset)); s.pauseAfter = Math.Max(1, Math.Min(60, s.pauseAfter)); s.assistantEvery = Math.Max(1, Math.Min(60, s.assistantEvery));
+        if (s.disabledSounds == null) s.disabledSounds = new List<string>(); if (s.disabledVariants == null) s.disabledVariants = new List<string>(); if (s.customSounds == null) s.customSounds = new Dictionary<string, string>();
+        if (string.IsNullOrWhiteSpace(s.assistantUrl)) s.assistantUrl = "http://127.0.0.1:8080/v1"; if (string.IsNullOrWhiteSpace(s.assistantModel)) s.assistantModel = "qwen4-35b-a3b-gguf-iq4xs"; if (s.assistantKey == null) s.assistantKey = "local";
+        if (s.selected == null || s.selected == Style.Builtins[0].id) { }
+        set = s; Red = set.look != "parts"; Lang.Use(set.language ?? "");
+        if (!All.Any(x => x.id == set.selected)) set.selected = Style.Builtins[0].id;
+        now = Find();
+        Save(); Spoke?.Invoke(); Changed?.Invoke(); Toggled?.Invoke();
+    }
     public bool SoundEnabled(string family) => !set.disabledSounds.Contains(family);
     public bool VariantEnabled(string variant) => !set.disabledVariants.Contains(variant);
     public string CustomSoundPath(string key) => set.customSounds.TryGetValue(key, out var n) ? Path.Combine(Store.Folder, n) : null;

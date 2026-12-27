@@ -83,9 +83,9 @@ sealed class Overlay
     void Loop()
     {
         Native.timeBeginPeriod(1);
-        using (var win = new Layer(false)) using (var ears = new Ears())
+        using (var win = new Layer(false)) using (var ears = new Ears()) using (var bubble = new BubbleLayer())
         {
-            yarn = new Yarn(); follower = new Follower(); Quiet = false; var rest = new RestReminder();
+            yarn = new Yarn(); follower = new Follower(); follower.anim.separateBubble = true; Quiet = false; var rest = new RestReminder();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false, paused = false; uint lastInput = 0; string pointer = "";
@@ -127,7 +127,7 @@ sealed class Overlay
                 if (typed && !deaf && model.set.hideTyping && follower.idle > 0.3) typing = true;
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 
-                double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy); follower.anim.bubbleScale = (float)model.set.messageSize;
+                double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy);
                 var was = follower.pos; follower.step(dt, m);
                 if (script == null && rest.Due)
                 {
@@ -162,14 +162,38 @@ sealed class Overlay
 
                 fade += ((typing || hide ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;
-                double pad = Effects.Pad * z;
-                int left = (int)Math.Floor(x0 - pad), bottom = (int)Math.Ceiling(y0 + pad), w = (int)Math.Ceiling((Rig.CanvasW + 2 * Effects.Pad) * z) + 1, h = (int)Math.Ceiling((Rig.CanvasH + 2 * Effects.Pad) * z) + 1;
+                int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
                 if (fade > 0.01 || script != null)
                 {
                     var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z), fx: !Quiet);
                     win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
                 }
                 else win.Present(left, bottom - h, 0);
+                if (script == null && !Quiet && !hide)
+                {
+                    string bubbleText = null; float fontPx = 0, bubbleAlpha = 0;
+                    if (!string.IsNullOrEmpty(follower.anim.say))
+                    {
+                        bubbleText = follower.anim.say; fontPx = 14f * (float)model.set.messageSize * (float)S;
+                        float shown = follower.anim.sayMax - follower.anim.sayLeft;
+                        bubbleAlpha = Math.Min(1f, shown / 0.15f) * Math.Min(1f, follower.anim.sayLeft / 0.4f);
+                    }
+                    else if (follower.anim.act == Act.meow && follower.anim.t >= 0.02f)
+                    {
+                        bubbleText = model.Current.Says; fontPx = 23f * (float)model.set.messageSize * (float)S;
+                        float pop = Math.Min(1f, follower.anim.t / 0.13f), fadeOut = Math.Max(0f, (follower.anim.t - 0.88f) / 0.22f);
+                        bubbleAlpha = Math.Min(1f, pop) * (1f - fadeOut);
+                    }
+                    if (bubbleText != null && bubbleAlpha > 0.01f)
+                    {
+                        var screenPoint = new Point((int)(follower.pos.x * S), (int)(-follower.pos.y * S));
+                        var area = Screen.FromPoint(screenPoint).WorkingArea;
+                        int anchorX = (int)(follower.pos.x * S), anchorY = (int)(y0 - (Rig.CanvasH - 28) * z);
+                        bubble.Show(bubbleText, Math.Max(8f, fontPx), (float)S, area, anchorX, anchorY, bubbleAlpha);
+                    }
+                    else bubble.Hide();
+                }
+                else bubble.Hide();
                 if (Quiet || hide) yarn.SetQuiet(true); else { yarn.SetQuiet(false); yarn.Step(dt, at, m.left, S); }
                 HasYarn = yarn.Present;
 

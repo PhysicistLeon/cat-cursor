@@ -24,7 +24,7 @@ static class Effects
     }
     static readonly System.Collections.Generic.Dictionary<string, FontFamily> fonts = new System.Collections.Generic.Dictionary<string, FontFamily>();
 
-    public static bool Active(Animator a) => !string.IsNullOrEmpty(a.say) || a.toyShow > 0.02f || a.act == Act.leftPaw || a.act == Act.rightPaw || a.act == Act.bothPaws || a.act == Act.sleep || a.act == Act.meow || a.act == Act.purr || a.act == Act.fall;
+    public static bool Active(Animator a) => (!a.separateBubble && !string.IsNullOrEmpty(a.say)) || a.toyShow > 0.02f || a.act == Act.leftPaw || a.act == Act.rightPaw || a.act == Act.bothPaws || a.act == Act.sleep || (a.act == Act.meow && !a.separateBubble) || a.act == Act.purr || a.act == Act.fall;
 
     /// Sets up `g` so that canvas units, y up, land on the picture.
     public static void Setup(Graphics g, int h, float scale, float ox = 0, float oy = 0)
@@ -63,7 +63,7 @@ static class Effects
                 break;
             case Act.meow:
             {
-                if (!string.IsNullOrEmpty(a.say)) break;
+                if (a.separateBubble || !string.IsNullOrEmpty(a.say)) break;
                 float pop = Math.Min(1, t / 0.13f), fade = Math.Max(0, (t - 0.88f) / 0.22f), size = (0.62f + 0.5f * a.loudness) * (pop < 1 ? pop * 1.12f : 1) * (1 - fade * 0.35f), al = 1 - fade;
                 size *= Math.Max(0.5f, a.bubbleScale);
                 if (size <= 0.05f) break;
@@ -98,7 +98,7 @@ static class Effects
                 break;
             }
         }
-        if (!string.IsNullOrEmpty(a.say)) Say(g, a, f);
+        if (!a.separateBubble && !string.IsNullOrEmpty(a.say)) Say(g, a, f);
         if (!bones) return;
         var cols = new[] { "E8536B", "4FB3E0", "E8536B", "4FB3E0", "9A6BE8", "E5B437", "62D08C", "62D08C" };
         for (int i = 0; i < f.bones.Count; i++)
