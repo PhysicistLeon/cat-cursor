@@ -136,6 +136,7 @@
     "assistant.wiki": "Open wiki memory",
     "assistant.ask": "Write a message…",
     "assistant.summary": "Summarize the day",
+    "assistant.history": "Today’s advice",
     "assistant.disable": "Turn off the assistant",
     "assistant.send": "Send",
     "assistant.cancel": "Cancel",

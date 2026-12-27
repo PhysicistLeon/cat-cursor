@@ -165,11 +165,11 @@ sealed class Overlay
                 int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
                 if (fade > 0.01 || script != null)
                 {
-                    var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z), fx: !Quiet);
+                    var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z), fx: !Quiet && !PolicyState.HideEffects);
                     win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
                 }
                 else win.Present(left, bottom - h, 0);
-                if (script == null && !Quiet && !hide)
+                if (script == null && !Quiet && !hide && !PolicyState.HideEffects)
                 {
                     string bubbleText = null; float fontPx = 0, bubbleAlpha = 0;
                     if (!string.IsNullOrEmpty(follower.anim.say))

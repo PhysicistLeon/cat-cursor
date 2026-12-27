@@ -139,7 +139,7 @@ sealed class Model
     public void Sound(Act a)
     {
         if (!set.sounds) return;
-        string family = Sounds.Name(a, now.animal); if (family == null || !SoundEnabled(family)) return;
+        string family = Sounds.Name(a, now.animal); if (family == null || !SoundEnabled(family) || PolicyState.Mutes(family)) return;
         var all = Sounds.Families.TryGetValue(family, out var list) ? list : new[] { family };
         var enabled = all.Where(VariantEnabled).ToArray();
         if (enabled.Length == 0) return;

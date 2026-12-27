@@ -6,6 +6,27 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
+/// Behaviour rules produced by the assistant: which sounds, advice or effects are currently muted.
+static class PolicyState
+{
+    static readonly object gate = new object();
+    static HashSet<string> muted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static bool advice, effects;
+    public static void Set(IEnumerable<string> sounds, bool muteAdvice, bool hideEffects)
+    {
+        lock (gate)
+        {
+            muted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (sounds != null) foreach (string s in sounds) if (!string.IsNullOrWhiteSpace(s)) muted.Add(s.Trim());
+            advice = muteAdvice; effects = hideEffects;
+        }
+    }
+    public static void Clear() { lock (gate) { muted.Clear(); advice = false; effects = false; } }
+    public static bool Mutes(string family) { lock (gate) return muted.Contains("all") || muted.Contains(family); }
+    public static bool MuteAdvice { get { lock (gate) return advice; } }
+    public static bool HideEffects { get { lock (gate) return effects; } }
+}
+
 /// Runs the optional assistant plugin next to the cat and passes its advice into the speech bubble.
 sealed class AssistantHost : IDisposable
 {
@@ -64,6 +85,7 @@ sealed class AssistantHost : IDisposable
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8
         };
+        PolicyState.Clear();
         proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         proc.OutputDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) HandleLine(e.Data); };
         proc.Start(); proc.BeginOutputReadLine();
@@ -74,10 +96,21 @@ sealed class AssistantHost : IDisposable
         try
         {
             var d = json.Deserialize<Dictionary<string, object>>(line);
-            if (d == null || !(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
+            if (d == null) return;
             string type = d.ContainsKey("type") ? d["type"] as string : null;
+            if (type == "hookState")
+            {
+                var sounds = new List<string>();
+                if (d.ContainsKey("muteSounds") && d["muteSounds"] is System.Collections.IEnumerable list) foreach (var x in list) sounds.Add(Convert.ToString(x));
+                bool advice = false, effects = false;
+                if (d.ContainsKey("muteAdvice")) { try { advice = Convert.ToBoolean(d["muteAdvice"]); } catch { } }
+                if (d.ContainsKey("hideEffects")) { try { effects = Convert.ToBoolean(d["hideEffects"]); } catch { } }
+                PolicyState.Set(sounds, advice, effects); return;
+            }
+            if (!(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
             if (type == "answer") { Answer?.Invoke(text); return; }
             if (type != "say") return;
+            if (PolicyState.MuteAdvice || PolicyState.HideEffects) return;
             double seconds = 10;
             if (d.ContainsKey("seconds")) { try { seconds = Convert.ToDouble(d["seconds"]); } catch { } }
             overlay.SayExternal(text, (float)seconds);
@@ -91,6 +124,7 @@ sealed class AssistantHost : IDisposable
         Send(new Dictionary<string, object> { { "type", "ask" }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)) } });
     }
     public void SendSummary() => Send(new Dictionary<string, object> { { "type", "ask" }, { "mode", "summary" } });
+    public void SendHistory() => Send(new Dictionary<string, object> { { "type", "history" } });
     void Send(Dictionary<string, object> command)
     {
         lock (gate)
@@ -108,7 +142,7 @@ sealed class AssistantHost : IDisposable
 
     void StopProcess()
     {
-        var p = proc; proc = null;
+        var p = proc; proc = null; PolicyState.Clear();
         if (p == null) return;
         try { if (!p.HasExited) p.Kill(); p.WaitForExit(1000); } catch { } finally { try { p.Dispose(); } catch { } }
     }

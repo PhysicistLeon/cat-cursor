@@ -130,6 +130,7 @@
     "assistant.wiki": "wiki メモリを開く",
     "assistant.ask": "メッセージを書く…",
     "assistant.summary": "一日のまとめ",
+    "assistant.history": "今日のアドバイス",
     "assistant.disable": "アシスタントを無効にする",
     "assistant.send": "送信",
     "assistant.cancel": "キャンセル",

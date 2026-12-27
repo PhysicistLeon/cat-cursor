@@ -39,6 +39,7 @@ sealed class AssistantBall : Window
         menu.Items.Clear();
         Add("assistant.ask", Ask);
         Add("assistant.summary", () => host.SendSummary());
+        Add("assistant.history", () => host.SendHistory());
         menu.Items.Add(new Separator());
         Add("assistant.wiki", OpenWiki);
         Add("assistant.disable", () => { model.set.assistant = false; model.SaveSoon(); Hide(); });
