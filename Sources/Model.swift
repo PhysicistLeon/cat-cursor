@@ -17,6 +17,9 @@ final class Model: ObservableObject {
     @Published var hideTyping: Bool { didSet { d.set(hideTyping, forKey: "hideTyping") } }
     @Published var naps: Bool { didSet { d.set(naps, forKey: "naps") } }
     @Published var quietFullscreen: Bool { didSet { d.set(quietFullscreen, forKey: "quietFullscreen") } }
+    @Published var quietSystem: Bool { didSet { d.set(quietSystem, forKey: "quietSystem") } }
+    @Published var pauseBattery: Bool { didSet { d.set(pauseBattery, forKey: "pauseBattery") } }
+    @Published var pauseIdle: Bool { didSet { d.set(pauseIdle, forKey: "pauseIdle") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var soundVolume: Double { didSet { d.set(soundVolume, forKey: "soundVolume") } }
     @Published var disabledSounds: [String] { didSet { d.set(disabledSounds, forKey: "disabledSounds") } }
@@ -30,10 +33,10 @@ final class Model: ObservableObject {
     private var saving: DispatchWorkItem?
 
     init() {
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "quietFullscreen": true, "sounds": true, "soundVolume": 0.5, "disabledSounds": [String](), "disabledVariants": [String](), "customSounds": [String: String]()])
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "quietFullscreen": true, "quietSystem": true, "pauseBattery": true, "pauseIdle": true, "sounds": true, "soundVolume": 0.5, "disabledSounds": [String](), "disabledVariants": [String](), "customSounds": [String: String]()])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
         size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
-        hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps"); quietFullscreen = d.bool(forKey: "quietFullscreen")
+        hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps"); quietFullscreen = d.bool(forKey: "quietFullscreen"); quietSystem = d.bool(forKey: "quietSystem"); pauseBattery = d.bool(forKey: "pauseBattery"); pauseIdle = d.bool(forKey: "pauseIdle")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
         disabledSounds = d.stringArray(forKey: "disabledSounds") ?? []
         disabledVariants = d.stringArray(forKey: "disabledVariants") ?? []

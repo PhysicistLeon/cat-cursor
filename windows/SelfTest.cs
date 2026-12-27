@@ -24,6 +24,9 @@ static class SelfTest
         var mon = new Native.RECT { l = 0, t = 0, r = 1920, b = 1080 };
         Check("a full-screen window covers the display", Fullscreen.Covers(new Native.RECT { l = 0, t = 0, r = 1920, b = 1080 }, mon));
         Check("a maximized window above the taskbar is not full screen", !Fullscreen.Covers(new Native.RECT { l = 0, t = 0, r = 1920, b = 1040 }, mon));
+        Check("auto-pause reacts to battery and long idle", SystemState.ShouldPause(true, 0, true, true) && !SystemState.ShouldPause(false, 60, true, true) && SystemState.ShouldPause(false, SystemState.IdleSeconds + 1, true, true) && !SystemState.ShouldPause(true, 999, false, false) && !SystemState.ShouldPause(false, 999, true, false));
+        bool stateReadable = true; try { SystemState.OnBattery(); SystemState.SystemQuietActive(); } catch { stateReadable = false; }
+        Check("system status is readable", stateReadable);
         var bubble = new Animator { heading = -2.3f }; bubble.play(Act.meow); bubble.seek(0.15f);
         byte[] Pixels(Surface x) { var p = new byte[x.w * x.h * 4]; Marshal.Copy(x.bits, p, 0, p.Length); return p; }
         using (var full = new Surface(240, 220)) using (var bare = new Surface(240, 220))
@@ -90,8 +93,8 @@ static class SelfTest
         var js = new System.Web.Script.Serialization.JavaScriptSerializer(); int lost = 0;
         for (int i = 0; i < 200; i++) { var r = Style.Surprise(); if (Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(r.ToJson()))).Key != r.Key) lost++; } Check("styles survive saving", lost == 0, lost);
         var mac = Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"id\":\"X\",\"name\":\"From a Mac\",\"animal\":\"fox\",\"pattern\":2,\"accessory\":\"bow\",\"fluff\":2.4000000953674316,\"nose\":true,\"emoji\":\"\U0001F438\"}")); Check("opens a style made on a Mac", mac.animal == Animal.fox && mac.pattern == Pattern.tuxedo && mac.accessory == Accessory.bow && mac.nose);
-        var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.set.quietFullscreen = false; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
-        a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3 && !b1.set.quietFullscreen); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
+        var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.set.quietFullscreen = false; a1.set.quietSystem = false; a1.set.pauseBattery = false; a1.set.pauseIdle = false; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
+        a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3 && !b1.set.quietFullscreen && !b1.set.quietSystem && !b1.set.pauseBattery && !b1.set.pauseIdle); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
         byte[] MakeWav()
         {
             using (var ms = new MemoryStream())
