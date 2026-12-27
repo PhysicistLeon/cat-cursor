@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+/// Runs the optional assistant plugin next to the cat and passes its advice into the speech bubble.
+sealed class AssistantHost : IDisposable
+{
+    readonly Model model; readonly Overlay overlay; readonly string dir, configPath, wikiDir, pluginPath;
+    readonly object gate = new object(); Timer timer; Process proc; string lastConfig = "";
+    readonly JavaScriptSerializer json = new JavaScriptSerializer();
+
+    public AssistantHost(Model m, Overlay o)
+    {
+        model = m; overlay = o; dir = Path.Combine(Store.Folder, "assistant"); configPath = Path.Combine(dir, "config.json"); wikiDir = Path.Combine(dir, "wiki");
+        pluginPath = Path.Combine(Path.GetDirectoryName(Program.Exe), "plugins", "CatCursor.Assistant.exe");
+    }
+
+    public void Start() { try { Directory.CreateDirectory(dir); Directory.CreateDirectory(wikiDir); } catch { } timer = new Timer(_ => Tick(), null, 0, 1000); }
+
+    void Tick()
+    {
+        lock (gate)
+        {
+            try
+            {
+                bool want = model.set.enabled && model.set.assistant;
+                if (!want) { StopProcess(); return; }
+                if (!File.Exists(pluginPath)) return;
+                WriteConfig();
+                if (proc == null || proc.HasExited) StartProcess();
+            }
+            catch (Exception e) { Log(e.GetType().Name + ": " + e.Message); }
+        }
+    }
+
+    void WriteConfig()
+    {
+        var cfg = new Dictionary<string, object> {
+            { "url", model.set.assistantUrl }, { "model", model.set.assistantModel }, { "apiKey", model.set.assistantKey },
+            { "wiki", wikiDir }, { "everyMinutes", model.set.assistantEvery }, { "screenshots", model.set.assistantScreen },
+            { "parent", Process.GetCurrentProcess().Id }
+        };
+        string text = json.Serialize(cfg);
+        if (text == lastConfig) return;
+        try
+        {
+            Directory.CreateDirectory(dir); string tmp = configPath + ".new";
+            File.WriteAllText(tmp, text, new UTF8Encoding(false));
+            if (File.Exists(configPath)) File.Replace(tmp, configPath, null); else File.Move(tmp, configPath);
+            lastConfig = text;
+        }
+        catch { }
+    }
+
+    void StartProcess()
+    {
+        var psi = new ProcessStartInfo(pluginPath, "--config \"" + configPath + "\" --parent " + Process.GetCurrentProcess().Id)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8
+        };
+        proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        proc.OutputDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) HandleLine(e.Data); };
+        proc.Start(); proc.BeginOutputReadLine();
+    }
+
+    void HandleLine(string line)
+    {
+        try
+        {
+            var d = json.Deserialize<Dictionary<string, object>>(line);
+            if (d == null || !(d.ContainsKey("type") && (d["type"] as string) == "say") || !(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
+            double seconds = 10;
+            if (d.ContainsKey("seconds")) { try { seconds = Convert.ToDouble(d["seconds"]); } catch { } }
+            overlay.SayExternal(text, (float)seconds);
+        }
+        catch { }
+    }
+
+    void StopProcess()
+    {
+        var p = proc; proc = null;
+        if (p == null) return;
+        try { if (!p.HasExited) p.Kill(); p.WaitForExit(1000); } catch { } finally { try { p.Dispose(); } catch { } }
+    }
+
+    void Log(string message) { try { File.AppendAllText(Path.Combine(dir, "host.log"), DateTime.Now.ToString("s") + " " + message + "\n", Encoding.UTF8); } catch { } }
+    public void Dispose() { lock (gate) { try { timer?.Dispose(); } catch { } timer = null; StopProcess(); } }
+}

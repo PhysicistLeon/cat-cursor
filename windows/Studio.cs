@@ -254,8 +254,8 @@ sealed class Studio : Window
     void Fill()
     {
         var s = model.Current;
-        bool pic = s.animal == Animal.picture; int open = pic && tab == 2 ? 0 : tab; card.Background = Toy.B(Toy.Card(model));
-        for (int i = 0; i < tabs.Length; i++) { var b = (Border)tabs[i].Content; b.Background = Toy.B(i == open ? Toy.Accent(model) : Toy.Card(model)); b.Child.InvalidateVisual(); tabs[i].Visibility = pic && i == 2 ? Visibility.Collapsed : Visibility.Visible; AutomationProperties.SetName(tabs[i], L(Names[i, 0])); AutomationProperties.SetItemStatus(tabs[i], i == open ? L("state.on") : ""); }
+        int open = tab; card.Background = Toy.B(Toy.Card(model));
+        for (int i = 0; i < tabs.Length; i++) { var b = (Border)tabs[i].Content; b.Background = Toy.B(i == open ? Toy.Accent(model) : Toy.Card(model)); b.Child.InvalidateVisual(); tabs[i].Visibility = Visibility.Visible; AutomationProperties.SetName(tabs[i], L(Names[i, 0])); AutomationProperties.SetItemStatus(tabs[i], i == open ? L("state.on") : ""); }
         string need = open == 5 ? "cursor " + model.set.look : open == 4 ? "behavior " + model.set.look : open == 3 ? "sounds " + model.set.look : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
         if (need != form)
         {
@@ -358,9 +358,32 @@ sealed class Studio : Window
         {
             Pick(L("edit.wearing"), Skin.AccessoryLabels, x => (int)x.accessory, (x, i) => x.accessory = (Accessory)i);
             if (s.accessory != Accessory.none) Tint(L("edit.itsColour"), x => x.accessoryColor, (x, v) => x.accessoryColor = v);
+            side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 8, 0, 12) });
+            Head(L("assistant.title")); Note(L("assistant.note"));
+            Check(L("assistant.enable"), () => model.set.assistant, v => { model.set.assistant = v; model.SaveSoon(); });
+            SettingText("assistant.url", () => model.set.assistantUrl, v => { model.set.assistantUrl = v; model.SaveSoon(); });
+            SettingText("assistant.model", () => model.set.assistantModel, v => { model.set.assistantModel = v; model.SaveSoon(); });
+            MinuteRow("assistant.every", () => model.set.assistantEvery, v => { model.set.assistantEvery = v; model.SaveSoon(); }, 1, 60, 1);
+            Check(L("assistant.screen"), () => model.set.assistantScreen, v => { model.set.assistantScreen = v; model.SaveSoon(); });
+            var wiki = Pill("assistant.wiki", OpenAssistantWiki, false); wiki.HorizontalAlignment = HorizontalAlignment.Left; wiki.Background = Toy.B("000000", 0.08); side.Children.Add(wiki);
         }
     }
     static string Last(string v) { var e = System.Globalization.StringInfo.GetTextElementEnumerator(v); string l = ""; while (e.MoveNext()) { var t = e.GetTextElement(); l = l.EndsWith("\u200D") || t == "\uFE0F" || t == "\u200D" || t.StartsWith("\u200D") ? l + t : t; } return l; }
+    void SettingText(string key, Func<string> get, Action<string> put)
+    {
+        var b = new TextBox { Text = get() ?? "", Height = 32, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(7, 0, 7, 0), BorderBrush = Toy.B("000000", 0.2), FontSize = 12 };
+        b.Resources.Add(typeof(Border), new System.Windows.Style(typeof(Border)) { Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(10)) } });
+        b.TextChanged += (o, e) => { if (!filling) put(b.Text); };
+        Row(L(key), b);
+    }
+
+    void OpenAssistantWiki()
+    {
+        string dir = System.IO.Path.Combine(Store.Folder, "assistant", "wiki");
+        try { System.IO.Directory.CreateDirectory(dir); System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\""); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception) { }
+    }
+
     void ChoosePicture()
     {
         var d = new Microsoft.Win32.OpenFileDialog { Title = L("picture.pick"), Filter = L("picture.files").Replace("|", "") + "|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.tif;*.tiff" };

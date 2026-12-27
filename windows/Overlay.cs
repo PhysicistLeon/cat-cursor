@@ -56,6 +56,7 @@ sealed class Overlay
     readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>();
     public Follower follower; public Yarn yarn;
     public volatile bool HasYarn, Quiet;
+    string pendingSay; float pendingSaySeconds; DateTime pendingSayAt;
     /// Self-test only: replaces the real mouse, and sees every finished frame.
     public Func<double, MouseSample?> script; public Func<Hearing> hearing = Reach.Now; public Action<double, Surface, Follower> watch; public Action done;
     public Exception failed;
@@ -69,6 +70,13 @@ sealed class Overlay
     }
     public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
     public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(Quiet); });
+    /// Called by the assistant host from another thread: show a speech bubble when the cat is not hidden.
+    public void SayExternal(string text, float seconds)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        string clipped = text.Length > 260 ? text.Substring(0, 260) : text;
+        todo.Enqueue(() => { pendingSay = clipped; pendingSaySeconds = Math.Max(3f, Math.Min(30f, seconds)); pendingSayAt = DateTime.UtcNow; });
+    }
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
 
@@ -136,6 +144,14 @@ sealed class Overlay
                 }
                 bool showReminder = follower.anim.sayLeft > 0;
                 bool hide = away || (paused && !showReminder);
+                if (pendingSay != null && (DateTime.UtcNow - pendingSayAt).TotalSeconds > 120) pendingSay = null;
+                if (script == null && pendingSay != null && !Quiet && !hide && follower.anim.sayLeft <= 0)
+                {
+                    follower.anim.loudness = 0.65f;
+                    follower.anim.say = pendingSay; follower.anim.sayMax = pendingSaySeconds; follower.anim.sayLeft = pendingSaySeconds;
+                    follower.anim.play(Act.meow, true);
+                    pendingSay = null;
+                }
                 if (script == null && !Quiet && !hide && follower.cue is Act cue) model.Sound(cue);
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 

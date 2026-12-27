@@ -50,14 +50,15 @@ static class Program
             Process.Start(new ProcessStartInfo(Exe, "--guard " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
-            var model = new Model(); var overlay = new Overlay(model); tray = new Tray(model, overlay, app);
+            var model = new Model(); var overlay = new Overlay(model); tray = new Tray(model, overlay, app); var assistant = new AssistantHost(model, overlay);
             model.Toggled += () => { if (model.set.enabled) overlay.Start(); else overlay.Stop(); };
             if (model.set.enabled) overlay.Start();
+            assistant.Start();
             if (!args.Contains("--background")) tray.OpenStudio();
-            app.SessionEnding += (o, e) => { overlay.Stop(); model.Save(); };
+            app.SessionEnding += (o, e) => { assistant.Dispose(); overlay.Stop(); model.Save(); };
             var wait = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(tray.OpenStudio)), null, -1, false);
             app.Run();
-            wait.Unregister(null); overlay.Stop(); model.Save(); tray.Dispose(); return 0;
+            wait.Unregister(null); assistant.Dispose(); overlay.Stop(); model.Save(); tray.Dispose(); return 0;
         }
     }
 
