@@ -33,7 +33,8 @@ sealed class AssistantHost : IDisposable
     readonly Model model; readonly Overlay overlay; readonly string dir, configPath, wikiDir, pluginPath;
     readonly object gate = new object(); Timer timer; Process proc; string lastConfig = ""; bool wasVisible;
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
-    public Action<bool> VisibleChanged; public Action<string> Answer;
+    readonly Queue<string> pending = new Queue<string>();
+    public Action<bool> VisibleChanged; public Action<string, string> Answer;
 
     public AssistantHost(Model m, Overlay o)
     {
@@ -108,7 +109,7 @@ sealed class AssistantHost : IDisposable
                 PolicyState.Set(sounds, advice, effects); return;
             }
             if (!(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
-            if (type == "answer") { Answer?.Invoke(text); return; }
+            if (type == "answer") { string kind = "dialog"; lock (pending) { if (pending.Count > 0) kind = pending.Dequeue(); } Answer?.Invoke(text, kind); return; }
             if (type != "say") return;
             if (PolicyState.MuteAdvice || PolicyState.HideEffects) return;
             double seconds = 10;
@@ -121,16 +122,18 @@ sealed class AssistantHost : IDisposable
     public void SendAsk(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        Send(new Dictionary<string, object> { { "type", "ask" }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)) } });
+        Send("chat", new Dictionary<string, object> { { "type", "ask" }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)) } });
     }
-    public void SendSummary() => Send(new Dictionary<string, object> { { "type", "ask" }, { "mode", "summary" } });
-    public void SendHistory() => Send(new Dictionary<string, object> { { "type", "history" } });
-    void Send(Dictionary<string, object> command)
+    public void SendSummary() => Send("dialog", new Dictionary<string, object> { { "type", "ask" }, { "mode", "summary" } });
+    public void SendHistory() => Send("dialog", new Dictionary<string, object> { { "type", "history" } });
+    void Send(string kind, Dictionary<string, object> command)
     {
         lock (gate)
         {
             if (proc == null || proc.HasExited) return;
-            try { proc.StandardInput.WriteLine(json.Serialize(command)); proc.StandardInput.Flush(); } catch { }
+            lock (pending) pending.Enqueue(kind);
+            try { proc.StandardInput.WriteLine(json.Serialize(command)); proc.StandardInput.Flush(); }
+            catch { lock (pending) pending.Clear(); }
         }
     }
     void UpdateVisible()
@@ -142,7 +145,7 @@ sealed class AssistantHost : IDisposable
 
     void StopProcess()
     {
-        var p = proc; proc = null; PolicyState.Clear();
+        var p = proc; proc = null; PolicyState.Clear(); lock (pending) pending.Clear();
         if (p == null) return;
         try { if (!p.HasExited) p.Kill(); p.WaitForExit(1000); } catch { } finally { try { p.Dispose(); } catch { } }
     }

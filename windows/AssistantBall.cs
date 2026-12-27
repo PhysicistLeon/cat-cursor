@@ -10,11 +10,11 @@ using System.Windows.Media;
 /// A small yarn ball that appears while the assistant plugin is running and opens its menu on click.
 sealed class AssistantBall : Window
 {
-    readonly Model model; readonly AssistantHost host; readonly ContextMenu menu = new ContextMenu();
+    readonly Model model; readonly AssistantHost host; readonly Action openChat; readonly ContextMenu menu = new ContextMenu();
 
-    public AssistantBall(Model m, AssistantHost h)
+    public AssistantBall(Model m, AssistantHost h, Action showChat)
     {
-        model = m; host = h; Title = Lang.L("assistant.title"); Width = 52; Height = 52; WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        model = m; host = h; openChat = showChat; Title = Lang.L("assistant.title"); Width = 52; Height = 52; WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false;
         var ball = new Pic(52, 52, (g, z) =>
         {
@@ -37,7 +37,7 @@ sealed class AssistantBall : Window
     void OpenMenu()
     {
         menu.Items.Clear();
-        Add("assistant.ask", Ask);
+        Add("assistant.ask", () => openChat());
         Add("assistant.summary", () => host.SendSummary());
         Add("assistant.history", () => host.SendHistory());
         menu.Items.Add(new Separator());

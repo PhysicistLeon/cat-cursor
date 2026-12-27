@@ -51,14 +51,24 @@ static class Program
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
             var model = new Model(); var overlay = new Overlay(model); tray = new Tray(model, overlay, app); var assistant = new AssistantHost(model, overlay);
-            AssistantBall ball = null;
+            AssistantBall ball = null; AssistantChatWindow chat = null;
+            Action openChat = () =>
+            {
+                if (chat == null) { chat = new AssistantChatWindow(model, assistant); chat.Closed += (s, e) => chat = null; }
+                if (!chat.IsVisible) chat.Show(); else chat.Activate();
+                chat.FocusInput();
+            };
             assistant.VisibleChanged = show => app.Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (app.Dispatcher.HasShutdownStarted) return;
-                if (show) { if (ball == null) ball = new AssistantBall(model, assistant); ball.Show(); }
+                if (show) { if (ball == null) ball = new AssistantBall(model, assistant, openChat); ball.Show(); }
                 else ball?.Hide();
             }));
-            assistant.Answer = text => app.Dispatcher.BeginInvoke(new Action(() => { if (!app.Dispatcher.HasShutdownStarted) AssistantBall.ShowAnswer(text); }));
+            assistant.Answer = (text, kind) => app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (app.Dispatcher.HasShutdownStarted) return;
+                if (kind == "chat" && chat != null && chat.IsVisible) chat.Receive(text); else AssistantBall.ShowAnswer(text);
+            }));
             model.Toggled += () => { if (model.set.enabled) overlay.Start(); else overlay.Stop(); };
             if (model.set.enabled) overlay.Start();
             assistant.Start();
@@ -66,7 +76,7 @@ static class Program
             app.SessionEnding += (o, e) => { assistant.Dispose(); overlay.Stop(); model.Save(); };
             var wait = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(tray.OpenStudio)), null, -1, false);
             app.Run();
-            wait.Unregister(null); assistant.Dispose(); try { ball?.Close(); } catch { } overlay.Stop(); model.Save(); tray.Dispose(); return 0;
+            wait.Unregister(null); assistant.Dispose(); try { chat?.Close(); ball?.Close(); } catch { } overlay.Stop(); model.Save(); tray.Dispose(); return 0;
         }
     }
 
