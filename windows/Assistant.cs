@@ -46,7 +46,8 @@ sealed class AssistantHost : IDisposable
     public void Start() { try { Directory.CreateDirectory(dir); Directory.CreateDirectory(wikiDir); } catch { } timer = new Timer(_ => Tick(), null, 0, 1000); }
 
     DateTime startedAt = DateTime.UtcNow;
-    volatile bool promptOpen, installingOffer;
+    DateTime nextRetry = DateTime.MinValue;
+    volatile bool promptOpen, installingOffer, failedShown;
     Process server;
     AiChoice running;
     string endpoint, token;
@@ -108,17 +109,19 @@ sealed class AssistantHost : IDisposable
                 if (!File.Exists(pluginPath)) { StopProcess(); StopServer(); UpdateVisible(); return; }
                 try
                 {
-                    if (model.set.useAutomatic && model.set.automaticModel == null) throw new InvalidDataException("Missing automatic model");
+                    if (DateTime.UtcNow < nextRetry) { UpdateVisible(); return; }
+                    if (model.set.useAutomatic && model.set.automaticModel == null) { model.set.useAutomatic = false; model.SaveSoon(); }
                     if (!PrepareServer(model.set.useAutomatic ? model.set.automaticModel : null)) { UpdateVisible(); return; }
+                    failedShown = false;
                 }
                 catch (Exception e)
                 {
                     StopProcess(); StopServer(); UpdateVisible(); Log(e.ToString());
                     var s = model.set;
-                    if (s.previousModel != null) { s.automaticModel = s.previousModel; s.previousModel = null; }
-                    else { s.assistant = false; s.useAutomatic = false; s.automaticModel = null; }
-                    model.SaveSoon();
-                    overlay.SayExternal(Lang.L("assistant.failed"), 10); return;
+                    if (s.previousModel != null) { s.automaticModel = s.previousModel; s.previousModel = null; model.SaveSoon(); }
+                    if (!failedShown) { failedShown = true; overlay.SayExternal(Lang.L("assistant.failed"), 10); }
+                    nextRetry = DateTime.UtcNow.AddSeconds(30);
+                    return;
                 }
                 WriteConfig();
                 if (proc == null || proc.HasExited) StartProcess();
@@ -253,6 +256,8 @@ sealed class AssistantHost : IDisposable
     void TryOfferInstall()
     {
         if (model.set.assistant || !model.set.enabled || !File.Exists(pluginPath) || promptOpen || installingOffer) return;
+        if (model.set.useAutomatic || model.set.automaticModel != null) return;    // a local model is already configured
+        if (!string.IsNullOrEmpty(model.set.assistantUrl) && model.set.assistantUrl != "http://127.0.0.1:8080/v1") return;   // a custom server is configured
         string offer = model.set.assistantOffer ?? "";
         if (offer == "declined" || offer == "accepted" || offer == "asked") return;
         if (DateTime.UtcNow - startedAt < TimeSpan.FromSeconds(12)) return;
