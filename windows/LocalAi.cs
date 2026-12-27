@@ -21,6 +21,7 @@ sealed class AiChoice
     public string sha { get; set; }
     public string vision { get; set; }
     public string visionSha { get; set; }
+    public string profileHint { get; set; } = "";
     public int minRam { get; set; }
     public int minGpu { get; set; }
     public int rank { get; set; }
@@ -29,6 +30,7 @@ sealed class AiChoice
     [ScriptIgnore] public bool Valid => Regex.IsMatch(name ?? "", @"\A[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\z") &&
         Regex.IsMatch(vision ?? "", @"\A[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\.gguf\z") &&
         Regex.IsMatch(repo ?? "", @"\A[\w-]+/[\w-][\w.-]+\z") && Regex.IsMatch(revision ?? "", @"\A[a-f0-9]{40}\z") &&
+        (string.IsNullOrEmpty(profileHint) || profileHint == "guided" || profileHint == "standard" || profileHint == "freeform") &&
         new[] { sha, visionSha }.All(s => Regex.IsMatch(s ?? "", @"\A[a-f0-9]{64}\z")) &&
         bytes > 0 && bytes < 32000000000L && visionBytes > 0 && visionBytes < 4000000000L;
     [ScriptIgnore] public string Label => name + " · " + ((bytes + visionBytes) / 1e9).ToString("0.00") + " GB";

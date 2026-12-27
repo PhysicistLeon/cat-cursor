@@ -45,6 +45,8 @@ sealed class AssistantHost : IDisposable
 
     public void Start() { try { Directory.CreateDirectory(dir); Directory.CreateDirectory(wikiDir); } catch { } timer = new Timer(_ => Tick(), null, 0, 1000); }
 
+    DateTime startedAt = DateTime.UtcNow;
+    volatile bool promptOpen, installingOffer;
     Process server;
     AiChoice running;
     string endpoint, token;
@@ -102,7 +104,7 @@ sealed class AssistantHost : IDisposable
             {
                 if (disposed) return;
                 bool want = model.set.enabled && model.set.assistant;
-                if (!want) { StopProcess(); StopServer(); UpdateVisible(); return; }
+                if (!want) { StopProcess(); StopServer(); UpdateVisible(); TryOfferInstall(); return; }
                 if (!File.Exists(pluginPath)) { StopProcess(); StopServer(); UpdateVisible(); return; }
                 try
                 {
@@ -128,8 +130,13 @@ sealed class AssistantHost : IDisposable
 
     void WriteConfig()
     {
+        string modelKey = ready
+            ? (model.set.automaticModel != null ? model.set.automaticModel.name + "@" + model.set.automaticModel.sha.Substring(0, 12) : "local")
+            : model.set.assistantModel;
+        string profileHint = ready && model.set.automaticModel != null ? (model.set.automaticModel.profileHint ?? "") : "";
         var cfg = new Dictionary<string, object> {
-            { "url", ready ? endpoint : model.set.assistantUrl }, { "model", ready ? "cat" : model.set.assistantModel }, { "apiKey", ready ? token : model.set.assistantKey },
+            { "url", ready ? endpoint : model.set.assistantUrl }, { "model", ready ? "cat" : model.set.assistantModel }, { "apiKey", ready ? token : model.set.assistantKey }, { "local", ready },
+            { "modelKey", modelKey }, { "profileHint", profileHint },
             { "wiki", wikiDir }, { "everyMinutes", model.set.assistantEvery }, { "screenshots", model.set.assistantScreen },
             { "parent", Process.GetCurrentProcess().Id }
         };
@@ -173,6 +180,8 @@ sealed class AssistantHost : IDisposable
                 if (d.ContainsKey("hideEffects")) { try { effects = Convert.ToBoolean(d["hideEffects"]); } catch { } }
                 PolicyState.Set(sounds, advice, effects); return;
             }
+            if (type == "proposal") { HandleProposal(d); return; }
+            if (type == "action") { ExecutePluginAction(d); return; }
             if (!(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
             if (type == "answer")
             {
@@ -195,6 +204,89 @@ sealed class AssistantHost : IDisposable
             overlay.SayExternal(text, (float)seconds);
         }
         catch { }
+    }
+
+    void ShowPrompt(string text, Action<bool> answered)
+    {
+        if (promptOpen) { answered(false); return; }
+        promptOpen = true;
+        var app = System.Windows.Application.Current;
+        if (app == null) { promptOpen = false; answered(false); return; }
+        AssistantPrompt.Show(text, yes => { promptOpen = false; try { answered(yes); } catch (Exception e) { Log(e.ToString()); } });
+    }
+
+    void HandleProposal(Dictionary<string, object> d)
+    {
+        string id = d.ContainsKey("id") ? Convert.ToString(d["id"]) : "";
+        string text = d.ContainsKey("text") ? Convert.ToString(d["text"]) : "";
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(text)) return;
+        if (PolicyState.MuteAdvice || PolicyState.HideEffects || promptOpen) return;
+        if ((model.set.quietFullscreen && Fullscreen.Active()) || (model.set.quietSystem && SystemState.SystemQuietActive())) return;
+        ShowPrompt(text, yes => {
+            bool ok = true; string error = "";
+            if (yes && d.ContainsKey("action") && d["action"] is Dictionary<string, object> action) ok = AssistantActions.TryExecute(action, out error);
+            if (!ok) Log("proactive action failed: " + error);
+            SendCommand(new Dictionary<string, object> { { "type", "choice" }, { "id", id }, { "choice", yes ? "yes" : "no" }, { "ok", ok } });
+        });
+    }
+
+    void ExecutePluginAction(Dictionary<string, object> d)
+    {
+        var action = new Dictionary<string, object> {
+            { "tool", d.ContainsKey("tool") ? d["tool"] : "" },
+            { "args", d.ContainsKey("args") ? d["args"] : new Dictionary<string, object>() }
+        };
+        if (!AssistantActions.TryExecute(action, out string error)) Log("action failed: " + error);
+        else Log("automation action executed: " + Convert.ToString(action["tool"]));
+    }
+
+    void SendCommand(Dictionary<string, object> command)
+    {
+        lock (gate)
+        {
+            if (proc == null || proc.HasExited) return;
+            try { proc.StandardInput.WriteLine(json.Serialize(command)); proc.StandardInput.Flush(); } catch { }
+        }
+    }
+
+    void TryOfferInstall()
+    {
+        if (model.set.assistant || !model.set.enabled || !File.Exists(pluginPath) || promptOpen || installingOffer) return;
+        string offer = model.set.assistantOffer ?? "";
+        if (offer == "declined" || offer == "accepted" || offer == "asked") return;
+        if (DateTime.UtcNow - startedAt < TimeSpan.FromSeconds(12)) return;
+        if ((model.set.quietFullscreen && Fullscreen.Active()) || (model.set.quietSystem && SystemState.SystemQuietActive())) return;
+        model.set.assistantOffer = "asked"; model.SaveSoon();
+        ShowPrompt(Lang.L("assistant.offer"), yes => {
+            if (!yes) { model.set.assistantOffer = "declined"; model.SaveSoon(); return; }
+            model.set.assistantOffer = "accepted"; model.SaveSoon(); StartOfferInstall();
+        });
+    }
+
+    void StartOfferInstall()
+    {
+        AiChoice choice = LocalAi.Recommend(false);
+        if (choice == null) { overlay.SayExternal(Lang.L("assistant.unsupported"), 10); return; }
+        installingOffer = true; overlay.SayExternal(Lang.L("assistant.installing"), 10);
+        new Thread(() => {
+            try
+            {
+                using (var cancel = new CancellationTokenSource()) LocalAi.Install(choice, cancel.Token);
+                var app = System.Windows.Application.Current;
+                if (app != null) app.Dispatcher.BeginInvoke(new Action(() => {
+                    lock (gate)
+                    {
+                        model.set.previousModel = model.set.automaticModel; model.set.automaticModel = choice;
+                        model.set.useAutomatic = model.set.assistant = true; installingOffer = false; model.Save();
+                    }
+                    overlay.SayExternal(Lang.L("assistant.installed"), 10);
+                }));
+            }
+            catch (Exception e)
+            {
+                Log("offer install failed: " + e); installingOffer = false; overlay.SayExternal(Lang.L("assistant.installFailed"), 10);
+            }
+        }) { IsBackground = true }.Start();
     }
 
     public void SendAsk(string text)

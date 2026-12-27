@@ -25,6 +25,7 @@ sealed class Settings
     public AiChoice automaticModel, previousModel;
     public bool useAutomatic;
     public string assistantUrl = "http://127.0.0.1:8080/v1", assistantModel = "qwen4-35b-a3b-gguf-iq4xs", assistantKey = "local";
+    public string assistantOffer = "";
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, quietFullscreen = true, quietSystem = true, pauseBattery = true, pauseIdle = true, breakReminder = true, assistant = false, assistantScreen = true, sounds = true;
     public double size = 72, opacity = 1, messageSize = 1.4, soundVolume = 0.5;
     public int breakAfter = 25, breakReset = 1, pauseAfter = 2, assistantEvery = 5;
