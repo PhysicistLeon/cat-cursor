@@ -40,8 +40,12 @@ static class SelfTest
             for (int i = 0; i < a.Length; i += 4) { if (a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3]) diff++; if (b[i + 3] > 0) solid++; }
             Check("quiet hides effects and keeps the character", diff > 0 && solid > 1000, $"diff {diff}, cat {solid}");
         }
-        var reminded = new Animator { heading = -2.3f }; reminded.play(Act.meow); reminded.seek(0.15f); reminded.say = Lang.L("rest.message", "minutes", "25"); reminded.sayMax = 8; reminded.sayLeft = 4;
-        using (var shot = new Surface(240, 220)) { Still.Live(shot, reminded, Style.Builtins[0], 1f); Check("rest reminder draws a speech bubble", Effects.Active(reminded)); }
+        var reminded = new Animator { heading = -2.3f }; reminded.play(Act.meow); reminded.seek(0.15f); reminded.say = Lang.L("rest.message", "minutes", "25"); reminded.sayMax = 8; reminded.sayLeft = 4; reminded.bubbleScale = 1.4f;
+        using (var shot = new Surface((int)(Rig.CanvasW + 2 * Effects.Pad), (int)(Rig.CanvasH + 2 * Effects.Pad)))
+        {
+            Still.Live(shot, reminded, Style.Builtins[0], 1f, -Effects.Pad, -Effects.Pad); Check("rest reminder draws a speech bubble", Effects.Active(reminded));
+            if (Environment.GetEnvironmentVariable("CATCURSOR_SNAP_REMINDER") is string snap) shot.bmp.Save(snap, ImageFormat.Png);
+        }
         var f = Fresh(); Check("settles to idle", f.anim.act == Act.idle, f.anim.act);
         var paw = Rig.ProjectGround(M.cos(f.anim.heading) * 33, M.sin(f.anim.heading) * 33);
         Check("paws rest on the pointer", M.hypot(f.pos.x + paw.x * 0.72 - 500, f.pos.y + paw.y * 0.72 - 501) < 2);

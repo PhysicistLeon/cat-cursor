@@ -424,9 +424,11 @@ sealed class Studio : Window
     void BehaviorForm()
     {
         var c = model.set;
+        PlaySlider Level(string t, string bit, double lo, double hi, Func<double> get, Action<double> put) => Slide(t, bit, lo, hi, s => get(), v => { put(v); model.SaveSoon(); });
         void Line() => side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 4, 0, 12) });
         ToyTiles(); Line();
-        Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
+        Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); });
+        Level(L("cursor.messageSize"), "size", 0.75, 2.5, () => c.messageSize, v => c.messageSize = v); Line();
         Head(L("cursor.breaksTitle")); Check(L("cursor.breakReminder"), () => c.breakReminder, v => { c.breakReminder = v; model.SaveSoon(); });
         MinuteRow("cursor.breakAfter", () => c.breakAfter, v => { c.breakAfter = v; model.SaveSoon(); }, 5, 180, 5);
         MinuteRow("cursor.breakReset", () => c.breakReset, v => { c.breakReset = v; model.SaveSoon(); }, 1, 10, 1); Line();

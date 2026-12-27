@@ -116,6 +116,7 @@
     "cursor.dot": "Точка в месте клика",
     "cursor.typing": "Уходит, пока я печатаю",
     "cursor.naps": "Спит, когда я отошёл",
+    "cursor.messageSize": "Размер сообщений",
     "cursor.quiet": "Тихо в полноэкранных приложениях",
     "cursor.quietSystem": "Тихо во время звонков и показа экрана",
     "assistant.title": "Помощник",

@@ -77,6 +77,7 @@ sealed class Animator
     public bool held;               // button still down: keep the paw on the ground
     public float rollAngle, rollSpeed = 5, loudness = 0.7f;
     public string say; public float sayLeft, sayMax;      // a custom speech bubble, such as the rest reminder
+    public float bubbleScale = 1f;                        // user's message size setting
     float blinkAt = 2, twitchAt = 3;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops

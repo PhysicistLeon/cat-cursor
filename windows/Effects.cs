@@ -7,6 +7,7 @@ using System.Linq;
 /// Hand-drawn extras around the character: speech bubble, Zzz, hearts, stars, tap marks. Canvas units, y up.
 static class Effects
 {
+    public const float Pad = 100f;      // transparent margin around the cat for larger speech bubbles
     static readonly Color White = Style.Rgb("FAFAF7");
     static readonly FontFamily Bubble = new[] { "Comic Sans MS", "Segoe Print", "Segoe UI Black", "Segoe UI" }.Select(n => { try { return new FontFamily(n); } catch (ArgumentException) { return null; } }).FirstOrDefault(f => f != null) ?? FontFamily.GenericSansSerif;
 
@@ -64,9 +65,10 @@ static class Effects
             {
                 if (!string.IsNullOrEmpty(a.say)) break;
                 float pop = Math.Min(1, t / 0.13f), fade = Math.Max(0, (t - 0.88f) / 0.22f), size = (0.62f + 0.5f * a.loudness) * (pop < 1 ? pop * 1.12f : 1) * (1 - fade * 0.35f), al = 1 - fade;
+                size *= Math.Max(0.5f, a.bubbleScale);
                 if (size <= 0.05f) break;
                 float left = Math.Cos(a.heading) > 0.2 ? 1 : -1, w = Math.Max(60, Width(s.Says, 23) + 28), half = w / 2 * size;
-                float x = Math.Min(Math.Max(hx + left * 26, half + 4), Rig.CanvasW - half - 4), y = Math.Min(top + 24, Rig.CanvasH - 21);
+                float x = Math.Min(Math.Max(hx + left * 26, -Pad + half + 4), Rig.CanvasW + Pad - half - 4), y = Math.Min(Math.Max(top + 24, -Pad + 21), Rig.CanvasH + Pad - 21);
                 var st = g.Save(); g.TranslateTransform(x, y); g.ScaleTransform(size, size);
                 foreach (var (dx, dy, r) in new[] { (-left * 14, -24f, 4.2f), (-left * 18, -32f, 2.6f) }) Oval(g, new RectangleF(dx - r, dy - r * 0.85f, 2 * r, 1.7f * r), 2, al);
                 g.RotateTransform((Sin(t * 18) * 0.02f + 0.02f) * 57.3f);
@@ -116,11 +118,11 @@ static class Effects
     }
     static void Say(Graphics g, Animator a, RigFrame f)
     {
-        var lines = a.say.Split('\n'); float size = 14f, maxW;
-        while (true) { maxW = lines.Max(l => Width(l, size)); if (maxW <= Rig.CanvasW - 40 || size <= 8f) break; size *= 0.92f; }
+        var lines = a.say.Split('\n'); float size = 14f * Math.Max(0.5f, a.bubbleScale), maxW, maxAllowed = Rig.CanvasW + 2 * Pad - 40;
+        while (true) { maxW = lines.Max(l => Width(l, size)); if (maxW <= maxAllowed || size <= 8f) break; size *= 0.92f; }
         float gap = size * 1.28f, padX = 10f, padY = 8f, w = Math.Max(60f, maxW + padX * 2), h = Math.Max(30f, lines.Length * gap + padY * 2 - gap * 0.2f);
-        float x = Math.Min(Math.Max(f.head.x, w / 2 + 4), Rig.CanvasW - w / 2 - 4);
-        float y = Math.Min(Rig.CanvasH - h / 2 - 4, Math.Max(h / 2 + 4, f.earTop.y + 28));
+        float x = Math.Min(Math.Max(f.head.x, -Pad + w / 2 + 4), Rig.CanvasW + Pad - w / 2 - 4);
+        float y = Math.Min(Rig.CanvasH + Pad - h / 2 - 4, Math.Max(-Pad + h / 2 + 4, f.earTop.y + 28));
         float shown = a.sayMax - a.sayLeft, al = Math.Min(1f, shown / 0.15f) * Math.Min(1f, a.sayLeft / 0.4f);
         if (al <= 0) return;
         var st = g.Save(); g.TranslateTransform(x, y); float scale = 0.9f + 0.1f * Math.Min(1f, shown / 0.13f); g.ScaleTransform(scale, scale);

@@ -112,6 +112,7 @@
     "cursor.dot": "Montrer un point là où vous cliquez",
     "cursor.typing": "S'écarter quand j'écris",
     "cursor.naps": "Faire la sieste en mon absence",
+    "cursor.messageSize": "Taille des messages",
     "cursor.quiet": "Mode silencieux en plein écran",
     "cursor.quietSystem": "Silence pendant les appels et le partage d’écran",
     "assistant.title": "Assistant",

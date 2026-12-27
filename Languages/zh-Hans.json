@@ -112,6 +112,7 @@
     "cursor.dot": "点击位置显示小圆点",
     "cursor.typing": "打字时让到一边",
     "cursor.naps": "离开时打盹",
+    "cursor.messageSize": "消息大小",
     "cursor.quiet": "全屏应用中保持安静",
     "cursor.quietSystem": "通话和共享屏幕时保持安静",
     "assistant.title": "助手",

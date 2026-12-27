@@ -118,6 +118,7 @@
     "cursor.dot": "Show a dot where you click",
     "cursor.typing": "Step aside while I type",
     "cursor.naps": "Nap when I'm away",
+    "cursor.messageSize": "Message size",
     "cursor.quiet": "Quiet in full-screen apps",
     "cursor.quietSystem": "Quiet during calls and screen sharing",
     "assistant.title": "Assistant",
