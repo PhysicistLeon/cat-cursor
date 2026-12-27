@@ -34,7 +34,7 @@ sealed class AssistantHost : IDisposable
     readonly object gate = new object(); Timer timer; Process proc; string lastConfig = ""; bool wasVisible;
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly Queue<string> pending = new Queue<string>();
-    public Action<bool> VisibleChanged; public Action<string, string> Answer;
+    public Action<bool> VisibleChanged; public Action<string, string> Answer; public Action<int, int, int, int> AdviceArea;
 
     public AssistantHost(Model m, Overlay o)
     {
@@ -112,6 +112,11 @@ sealed class AssistantHost : IDisposable
             if (type == "answer") { string kind = "dialog"; lock (pending) { if (pending.Count > 0) kind = pending.Dequeue(); } Answer?.Invoke(text, kind); return; }
             if (type != "say") return;
             if (PolicyState.MuteAdvice || PolicyState.HideEffects) return;
+            if (d.ContainsKey("target") && d["target"] is System.Collections.IEnumerable targetList && !(d["target"] is string))
+            {
+                int[] r = new int[4]; int k = 0; foreach (var x in targetList) if (k < 4) r[k++] = Convert.ToInt32(x);
+                if (k == 4) AdviceArea?.Invoke(r[0], r[1], r[2], r[3]);
+            }
             double seconds = 10;
             if (d.ContainsKey("seconds")) { try { seconds = Convert.ToDouble(d["seconds"]); } catch { } }
             overlay.SayExternal(text, (float)seconds);

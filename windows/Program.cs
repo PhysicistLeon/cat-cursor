@@ -69,6 +69,7 @@ static class Program
                 if (app.Dispatcher.HasShutdownStarted) return;
                 if (kind == "chat" && chat != null && chat.IsVisible) chat.Receive(text); else AssistantBall.ShowAnswer(text);
             }));
+            assistant.AdviceArea = (l, t, r, b) => app.Dispatcher.BeginInvoke(new Action(() => { if (!app.Dispatcher.HasShutdownStarted && ball != null) ball.MoveToArea(l, t, r, b); }));
             model.Toggled += () => { if (model.set.enabled) overlay.Start(); else overlay.Stop(); };
             if (model.set.enabled) overlay.Start();
             assistant.Start();
