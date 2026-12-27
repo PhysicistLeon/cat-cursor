@@ -8,11 +8,11 @@ final class Sounds {
         var f: [String: [String]] = [
             "tap": ["tap", "tap-2", "tap-3"],
             "tap2": ["tap2", "tap2-2", "tap2-3"],
-            "roll": ["roll", "roll-2", "roll-3", "roll-4", "roll-5"],
-            "purr": ["purr", "purr-2", "purr-3"],
+            "roll": ["roll-2", "roll-4", "roll-5"],
+            "purr": ["purr", "purr-3"],
             "fall": ["fall", "fall-2", "fall-3"],
         ]
-        for a in Animal.allCases { let n = "voice-\(a.rawValue)"; f[n] = [n, "\(n)-2", "\(n)-3"] }
+        for a in Animal.allCases { let n = "voice-\(a.rawValue)"; f[n] = a == .dog ? [n, "\(n)-3"] : [n, "\(n)-2", "\(n)-3"] }
         return f
     }()
     static let names = families.values.flatMap { $0 }.sorted()

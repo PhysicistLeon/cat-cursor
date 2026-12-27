@@ -17,11 +17,11 @@ static class Sounds
         {
             { "tap", new[] { "tap", "tap-2", "tap-3" } },
             { "tap2", new[] { "tap2", "tap2-2", "tap2-3" } },
-            { "roll", new[] { "roll", "roll-2", "roll-3", "roll-4", "roll-5" } },
-            { "purr", new[] { "purr", "purr-2", "purr-3" } },
+            { "roll", new[] { "roll-2", "roll-4", "roll-5" } },
+            { "purr", new[] { "purr", "purr-3" } },
             { "fall", new[] { "fall", "fall-2", "fall-3" } },
         };
-        foreach (string a in Enum.GetNames(typeof(Animal))) { string n = "voice-" + a; f[n] = new[] { n, n + "-2", n + "-3" }; }
+        foreach (string a in Enum.GetNames(typeof(Animal))) { string n = "voice-" + a; f[n] = a == "dog" ? new[] { n, n + "-3" } : new[] { n, n + "-2", n + "-3" }; }
         return f;
     }
     static readonly Dictionary<string, string> last = new Dictionary<string, string>();
