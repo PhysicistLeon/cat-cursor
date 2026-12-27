@@ -143,6 +143,9 @@ static class SelfTest
         PolicyState.Set(new[] { "voice-cat" }, true, true); bool policyOn = PolicyState.Mutes("voice-cat") && !PolicyState.Mutes("roll") && PolicyState.MuteAdvice && PolicyState.HideEffects;
         PolicyState.Clear(); bool policyOff = !PolicyState.Mutes("voice-cat") && !PolicyState.MuteAdvice && !PolicyState.HideEffects;
         Check("assistant rules mute sounds, advice and effects until cleared", policyOn && policyOff);
+        var patchModel = new Model(); patchModel.Select("santa");
+        patchModel.ApplyAssistantPatch(new Dictionary<string, object> { { "messageSize", 1.8 }, { "sounds", false } }, new Dictionary<string, object> { { "accessoryColor", "00A651" }, { "accessory", "santa" } });
+        Check("assistant patch changes settings and style", Math.Abs(patchModel.set.messageSize - 1.8) < 0.01 && !patchModel.set.sounds && patchModel.Current.accessory == Accessory.santa && patchModel.Current.accessoryColor == "00A651");
         var en = Lang.English.texts; var ids = Lang.All.Where(l => l.file == null).Select(l => l.id).ToArray(); Check("ships five languages", new[] { "en", "zh-Hans", "fr", "ja", "es" }.All(ids.Contains), string.Join(" ", ids));
         foreach (var l in Lang.All.Where(l => l.file == null && l.id != "en")) { var gone = en.Keys.Where(k => Language.Base(k) == k && !l.texts.ContainsKey(k)).ToArray(); Check(l.code + " is complete", gone.Length == 0, string.Join(" ", gone)); }
         var need = Enum.GetNames(typeof(Act)).Select(x => "move." + x).Concat(Enum.GetNames(typeof(Plaything)).Select(x => "toy." + x)).Concat(Enum.GetNames(typeof(Animal)).Select(x => "animal." + x)).Concat(Enum.GetNames(typeof(Pattern)).Select(x => "pattern." + x)).Concat(Enum.GetNames(typeof(Accessory)).Select(x => "wear." + x)).Concat(Style.Builtins.Select(x => "style." + x.id)).Where(k => !en.ContainsKey(k)).ToArray(); Check("every move and style has a text", need.Length == 0, string.Join(" ", need));

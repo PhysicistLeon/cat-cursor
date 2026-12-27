@@ -103,6 +103,97 @@ sealed class Model
         now = Find();
         Save(); Spoke?.Invoke(); Changed?.Invoke(); Toggled?.Invoke();
     }
+    static string ColorHex(object value)
+    {
+        string h = Convert.ToString(value ?? "").Trim().Replace("#", "");
+        if (System.Text.RegularExpressions.Regex.IsMatch(h, "^[0-9A-Fa-f]{6}$")) return h.ToUpperInvariant();
+        switch (h.ToLowerInvariant())
+        {
+            case "red": case "красный": case "красная": return "D8392F";
+            case "green": case "зелёный": case "зеленый": case "зелёная": case "зеленая": return "00A651";
+            case "blue": case "синий": case "синяя": return "3E8EDE";
+            case "yellow": case "жёлтый": case "желтый": return "E5B437";
+            case "white": case "белый": return "FFFFFF";
+            case "black": case "чёрный": case "черный": return "050505";
+            case "pink": case "розовый": return "F08CA0";
+            case "orange": case "оранжевый": return "F08C2E";
+            case "purple": case "фиолетовый": return "8E4FD0";
+            default: return null;
+        }
+    }
+    static double Number(object v, double lo, double hi, double fallback)
+    {
+        try { return Math.Max(lo, Math.Min(hi, Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture))); } catch { return fallback; }
+    }
+
+    /// Applies a validated settings/style patch produced by the assistant. Unknown fields are ignored.
+    public void ApplyAssistantPatch(Dictionary<string, object> settings, Dictionary<string, object> style)
+    {
+        bool touched = false;
+        if (style != null && style.Count > 0)
+        {
+            Edit(s =>
+            {
+                foreach (var kv in style)
+                {
+                    string key = (kv.Key ?? "").ToLowerInvariant(); object v = kv.Value;
+                    switch (key)
+                    {
+                        case "accessory":
+                            string a = Convert.ToString(v ?? "").Trim().ToLowerInvariant();
+                            if (a.StartsWith("santa") || a.Contains("шапк")) s.accessory = Accessory.santa;
+                            else if (a.Contains("collar") || a.Contains("ошейник")) s.accessory = Accessory.collar;
+                            else if (a.Contains("bow") || a.Contains("бант")) s.accessory = Accessory.bow;
+                            else if (a == "none" || a.Contains("ничего")) s.accessory = Accessory.none;
+                            break;
+                        case "accessorycolor": case "fur": case "fur2": case "eye": case "pupil": case "outline": case "inner": case "accent":
+                            string hex = ColorHex(v); if (hex != null) typeof(Style).GetField(key == "accessorycolor" ? "accessoryColor" : key).SetValue(s, hex); break;
+                        case "word": if (v != null) { string w = Convert.ToString(v).Trim(); if (w.Length > 10) w = w.Substring(0, 10); if (w.Length > 0) s.word = w; } break;
+                        case "pattern": if (Enum.TryParse(Convert.ToString(v), true, out Pattern p) && Enum.IsDefined(typeof(Pattern), p)) s.pattern = p; break;
+                        case "pupilsize": s.pupilSize = (float)Number(v, 0.3, 0.95, s.pupilSize); break;
+                        case "eyesize": s.eyeSize = (float)Number(v, 0.6, 1.4, s.eyeSize); break;
+                        case "outlinewidth": s.outlineWidth = (float)Number(v, 0, 2, s.outlineWidth); break;
+                        case "chub": s.chub = (float)Number(v, 0.8, 1.35, s.chub); break;
+                        case "head": s.head = (float)Number(v, 0.8, 1.25, s.head); break;
+                        case "ears": s.ears = (float)Number(v, 0.5, 1.5, s.ears); break;
+                        case "tail": s.tail = (float)Number(v, 0.4, 1.3, s.tail); break;
+                        case "fluff": s.fluff = (float)Number(v, 0.8, 3, s.fluff); break;
+                    }
+                }
+            });
+            touched = true;
+        }
+        if (settings != null && settings.Count > 0)
+        {
+            foreach (var kv in settings)
+            {
+                string key = (kv.Key ?? "").ToLowerInvariant(); object v = kv.Value;
+                switch (key)
+                {
+                    case "size": set.size = Number(v, 36, 150, set.size); break;
+                    case "opacity": set.opacity = Number(v, 0.3, 1, set.opacity); break;
+                    case "messagesize": set.messageSize = Number(v, 0.75, 2.5, set.messageSize); break;
+                    case "soundvolume": set.soundVolume = Number(v, 0.05, 1, set.soundVolume); break;
+                    case "sounds": try { set.sounds = Convert.ToBoolean(v); } catch { } break;
+                    case "toy": if (Enum.TryParse(Convert.ToString(v), true, out Plaything t) && Enum.IsDefined(typeof(Plaything), t)) set.toy = t.ToString(); break;
+                    case "quietfullscreen": try { set.quietFullscreen = Convert.ToBoolean(v); } catch { } break;
+                    case "quietsystem": try { set.quietSystem = Convert.ToBoolean(v); } catch { } break;
+                    case "pausebattery": try { set.pauseBattery = Convert.ToBoolean(v); } catch { } break;
+                    case "pauseidle": try { set.pauseIdle = Convert.ToBoolean(v); } catch { } break;
+                    case "pauseafter": set.pauseAfter = (int)Number(v, 1, 60, set.pauseAfter); break;
+                    case "breakreminder": try { set.breakReminder = Convert.ToBoolean(v); } catch { } break;
+                    case "breakafter": set.breakAfter = (int)Number(v, 5, 180, set.breakAfter); break;
+                    case "breakreset": set.breakReset = (int)Number(v, 1, 10, set.breakReset); break;
+                    case "naps": try { set.naps = Convert.ToBoolean(v); } catch { } break;
+                    case "hidetyping": try { set.hideTyping = Convert.ToBoolean(v); } catch { } break;
+                }
+            }
+            touched = true;
+        }
+        if (!touched) return;
+        Save(); Changed?.Invoke();
+    }
+
     public bool SoundEnabled(string family) => !set.disabledSounds.Contains(family);
     public bool VariantEnabled(string variant) => !set.disabledVariants.Contains(variant);
     public string CustomSoundPath(string key) => set.customSounds.TryGetValue(key, out var n) ? Path.Combine(Store.Folder, n) : null;

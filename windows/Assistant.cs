@@ -35,6 +35,7 @@ sealed class AssistantHost : IDisposable
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly Queue<string> pending = new Queue<string>();
     public Action<bool> VisibleChanged; public Action<string, string> Answer; public Action<int, int, int, int> AdviceArea;
+    public Action<Dictionary<string, object>, Dictionary<string, object>> ApplyPatch;
 
     public AssistantHost(Model m, Overlay o)
     {
@@ -109,7 +110,15 @@ sealed class AssistantHost : IDisposable
                 PolicyState.Set(sounds, advice, effects); return;
             }
             if (!(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
-            if (type == "answer") { string kind = "dialog"; lock (pending) { if (pending.Count > 0) kind = pending.Dequeue(); } Answer?.Invoke(text, kind); return; }
+            if (type == "answer")
+            {
+                string kind = "dialog"; lock (pending) { if (pending.Count > 0) kind = pending.Dequeue(); }
+                var settings = d.ContainsKey("settings") ? d["settings"] as Dictionary<string, object> : null;
+                var style = d.ContainsKey("style") ? d["style"] as Dictionary<string, object> : null;
+                if ((settings != null && settings.Count > 0) || (style != null && style.Count > 0))
+                    ApplyPatch?.Invoke(settings ?? new Dictionary<string, object>(), style ?? new Dictionary<string, object>());
+                Answer?.Invoke(text, kind); return;
+            }
             if (type != "say") return;
             if (PolicyState.MuteAdvice || PolicyState.HideEffects) return;
             if (d.ContainsKey("target") && d["target"] is System.Collections.IEnumerable targetList && !(d["target"] is string))
@@ -127,7 +136,19 @@ sealed class AssistantHost : IDisposable
     public void SendAsk(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        Send("chat", new Dictionary<string, object> { { "type", "ask" }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)) } });
+        var state = new Dictionary<string, object>
+        {
+            { "settings", new Dictionary<string, object>
+                {
+                    { "size", model.set.size }, { "opacity", model.set.opacity }, { "messageSize", model.set.messageSize }, { "soundVolume", model.set.soundVolume },
+                    { "sounds", model.set.sounds }, { "toy", model.set.toy }, { "quietFullscreen", model.set.quietFullscreen }, { "quietSystem", model.set.quietSystem },
+                    { "pauseBattery", model.set.pauseBattery }, { "pauseIdle", model.set.pauseIdle }, { "pauseAfter", model.set.pauseAfter }, { "breakReminder", model.set.breakReminder },
+                    { "breakAfter", model.set.breakAfter }, { "breakReset", model.set.breakReset }, { "naps", model.set.naps }, { "hideTyping", model.set.hideTyping }
+                }
+            },
+            { "style", model.Current.ToJson() }
+        };
+        Send("chat", new Dictionary<string, object> { { "type", "ask" }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)) }, { "state", state } });
     }
     public void SendSummary() => Send("dialog", new Dictionary<string, object> { { "type", "ask" }, { "mode", "summary" } });
     public void SendHistory() => Send("dialog", new Dictionary<string, object> { { "type", "history" } });
