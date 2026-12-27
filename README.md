@@ -2,13 +2,11 @@
 
 Ваш указатель мыши заменён маленьким котом, который бегает за курсором. Или лисом. Или кроликом.
 
-![Персонажи бегают и разговаривают](docs/demo.gif)
+[![Персонажи бегают и разговаривают](docs/demo.gif)](https://github.com/user-attachments/assets/6ecf47f6-d745-4862-9552-001f7a75085a)
 
 **[Скачать для Windows](https://github.com/PhysicistLeon/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 или 11
 
 [Оригинальный проект и сборка для macOS](https://github.com/brocketdesign/cat-cursor) · macOS 14 или новее, Apple Silicon и Intel
-
-[Посмотреть видео](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
 
 ## Чем этот форк отличается от оригинала
 
