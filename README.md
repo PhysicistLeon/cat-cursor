@@ -1,92 +1,123 @@
 # Cat Cursor
 
-Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
+Ваш указатель мыши заменён маленьким котом, который бегает за курсором. Или лисом. Или кроликом.
 
-![Characters running and talking](docs/demo.gif)
+![Персонажи бегают и разговаривают](docs/demo.gif)
 
-**[Download for Mac](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
+**[Скачать для Windows](https://github.com/PhysicistLeon/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 или 11
 
-**[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
+[Оригинальный проект и сборка для macOS](https://github.com/brocketdesign/cat-cursor) · macOS 14 или новее, Apple Silicon и Intel
 
-[Watch the video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
+[Посмотреть видео](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
 
-## Install on a Mac
+## Чем этот форк отличается от оригинала
 
-1. Download and open the zip, then drag **Cat Cursor** to your Applications folder.
-2. Open it. macOS blocks it the first time, because the app isn't registered with Apple (that needs a paid developer account).
-3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+- **Естественная озвучка.** Синтетические звуки заменены записями, похожими на живые: 35 WAV-файлов, по 2–5 вариантов на действие и голос каждого персонажа. Варианты выбираются случайно, без повтора подряд.
+- **Настройка звуков.** В разделе **«Курсор»** каждый звук раскрывается в список вариантов: можно прослушать любой вариант, отключить отдельные варианты, заменить вариант своим WAV (PCM 16 бит, моно или стерео, до 8 секунд) и сбросить его к стандартному. Настройки сохраняются между запусками.
+- **Тихий режим в полноэкранных приложениях.** Когда другое приложение занимает весь монитор, звуки отключаются, а визуальные эффекты — реплики, «Zzz», сердечки, звёзды, следы лап, силы героев, игрушки и клубок — скрываются. Сам питомец остаётся на экране. В полноэкранных играх он, как и раньше, полностью скрывается, а обычный курсор возвращается.
+- **Тихий режим по системному статусу.** Приложение замолкает и скрывает эффекты во время звонков и показа экрана: отслеживаются занятые микрофон и камера, а на Windows также захват экрана, режим презентации и тихие часы.
+- **Автопауза.** При работе от батареи или после 2 минут без ввода мыши и клавиатуры питомец временно скрывается, звуки и эффекты отключаются. При подключении питания или возобновлении работы он возвращается. Обе причины можно выключить отдельно в настройках.
+- **README на русском языке.**
+- Встроенные супергерои по-прежнему доступны только в macOS-версии; в этом форке публикуется Windows-сборка.
 
-## Install on Windows
+## Установка на Windows
 
-1. Download the zip, right-click it and choose **Extract All**.
-2. Open **Cat Cursor.exe**. Windows shows a blue warning, because the app isn't signed (that needs a paid certificate). Click **More info > Run anyway**.
+1. Скачайте ZIP из раздела **Releases** этого репозитория и распакуйте его.
+2. Запустите **Cat Cursor.exe**. Windows покажет синее предупреждение, потому что файл не подписан платным сертификатом. Нажмите **«Подробнее» → «Выполнить в любом случае»**.
 
-There is nothing else to install. The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
+Больше ничего устанавливать не нужно. Значок кота находится рядом с часами, а сочетание `Ctrl+Alt+Shift+C` включает и выключает его. Чтобы удалить программу, выйдите из неё через меню значка и удалите файл.
 
-## Turning it off
+## Установка на Mac
 
-The app asks for no permissions and never goes online. On a Mac, to turn the cat off, press Control-Option-Command-C or use its menu bar icon. Quitting brings your normal arrow back.
+В этом форке опубликована только Windows-сборка. macOS-версию можно собрать из исходников (см. раздел «Сборка») или взять оригинальный релиз по ссылке выше.
 
-## What it does
+Если у вас есть собранное приложение:
 
-![Every reaction](docs/reactions.png)
+1. Откройте ZIP и перетащите **Cat Cursor** в папку «Программы».
+2. Откройте приложение. macOS заблокирует его при первом запуске, потому что оно не зарегистрировано у Apple (для этого нужен платный аккаунт разработчика).
+3. Перейдите в **«Системные настройки» → «Конфиденциальность и безопасность»**, прокрутите вниз и нажмите **«Всё равно открыть»**. Это нужно сделать только один раз.
 
-Clicks, scrolling, purring and dizzy falls have soft sound effects, and each animal has its own voice. Turn them on or off in the app's icon menu, or set the volume in the **Cursor** tab.
+## Как выключить
 
-It also has a ball of yarn you can throw around the screen (in the same menu).
+Приложение не запрашивает разрешения и никогда не выходит в интернет. На Windows включить или выключить кота можно сочетанием `Ctrl+Alt+Shift+C` или через меню значка рядом с часами. На Mac — сочетанием `Control-Option-Command-C` или через значок в строке меню. После выхода обычный указатель возвращается.
 
-## Toys
+## Что умеет
 
-![Batting yarn, stalking a wind-up mouse, swatting a feather, hugging a plush fish](docs/toys.png)
+![Все реакции](docs/reactions.png)
 
-Leave the mouse alone for a few seconds and your cat starts to play. Pick its toy in the **Cursor** tab: a ball of yarn, a wind-up mouse, a feather, a plush fish, a surprise, or nothing.
+У кликов, прокрутки, мурчания и головокружительного падения есть мягкие звуки, а у каждого животного свой голос. Их можно включить или выключить в меню значка и настроить громкость на вкладке **«Курсор»**. Там же можно отключить отдельные звуки и заменить их своими.
 
-## 12 characters
+Ещё по экрану можно бросать клубок шерсти (в том же меню).
 
-![The built-in characters](docs/characters.png)
+## Игрушки
 
-## 6 superheroes (Mac only for now)
+![Лапки по клубку, охота за заводной мышкой, игра с пером и обнимашки с плюшевой рыбкой](docs/toys.png)
 
-![Voltpaw, Emberfox, Frostbun, Bouldor, Duskclaw and Novahound](docs/heroes.png)
+Оставьте мышь в покое на несколько секунд, и кот начнёт играть. Выберите игрушку на вкладке **«Курсор»**: клубок шерсти, заводную мышку, перо, плюшевую рыбку, сюрприз или «ничего».
 
-Move fast or click to see their powers: lightning, fire, ice, earthquakes, shadow smoke and stars. They're at the end of the **Styles** row. You can also give a cape, a hero suit or a power to your own characters.
+## 12 персонажей
 
-[Watch them in action](https://www.youtube.com/shorts/15-0VEQwVsY)
+![Встроенные персонажи](docs/characters.png)
 
-## Your language
+## 6 супергероев (пока только на Mac)
 
-![The language picker, where every language has its own meow](docs/languages.png)
+![Voltpaw, Emberfox, Frostbun, Bouldor, Duskclaw и Novahound](docs/heroes.png)
 
-English, 简体中文, Français, 日本語 and Español. The app follows your computer, and the speech bubble at the top of its window changes it.
+Бегайте быстро или кликайте, чтобы увидеть их способности: молнию, огонь, лёд, землетрясение, теневой дым и звёзды. Они находятся в конце ряда **«Стили»**. Своим персонажам тоже можно дать плащ, костюм героя или способность.
 
-Yours isn't there? Click the speech bubble, then **Create a language…**. You get a small text file to translate, and **Add a language…** puts it in the app right away. To share it with everyone, see [how to translate](Languages/README.md).
+[Посмотреть в действии](https://www.youtube.com/shorts/15-0VEQwVsY)
 
-## Make your own
+## Ваш язык
 
-Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
+![Выбор языка, где у каждого языка своё мяуканье](docs/languages.png)
 
-The settings come in two designs, red yarn and golden cat parts. Switch between them at the top of the window.
+Английский, русский, 简体中文, Français, 日本語 и Español. Приложение следует языку компьютера, а языковой пузырь вверху окна настроек позволяет переключить его вручную.
 
-![The settings in both designs](docs/make-your-own.png)
+Нужного языка нет? Нажмите на пузырь, затем **«Создать язык…»**. Вы получите небольшой текстовый файл для перевода, а **«Добавить язык…»** сразу подключит его к приложению. Чтобы поделиться переводом со всеми, смотрите [инструкцию для переводчиков](Languages/README.md).
 
-## Build it yourself
+## Сделайте своего персонажа
 
-`./build.sh` builds the app, zips it and installs it in `~/Applications`. It needs Xcode's command line tools and nothing else.
+Меняйте цвета, узор, глаза, уши, хвост и аксессуары, используйте любой эмодзи или собственную картинку либо нажмите **«Удиви меня»**. Значки приложения подстроятся под выбранный стиль.
 
-| File | What's in it |
+Оформление настроек бывает двух видов — красная пряжа и золотые кошачьи детали. Переключить их можно вверху окна.
+
+![Настройки в двух оформлениях](docs/make-your-own.png)
+
+## Сборка
+
+### Windows
+
+В репозитории есть готовый `dotnet build` без дополнительных пакетов:
+
+```bash
+dotnet build windows/CatCursor.csproj -c Release -o windows/out
+```
+
+Готовый файл — `windows/out/Cat Cursor.exe`. Для проверки без перемещения настоящего курсора можно запустить:
+
+```bash
+CATCURSOR_DIR=$(mktemp -d) "windows/out/Cat Cursor.exe" --logictest "$CATCURSOR_DIR/logic.txt"
+```
+
+### macOS
+
+`./build.sh` собирает приложение, упаковывает его в ZIP и устанавливает в `~/Applications`. Нужны только инструменты командной строки Xcode.
+
+| Файл | Что внутри |
 |---|---|
-| `Pose.swift` | The moves |
-| `Rig.swift` | The bones |
-| `Renderer.swift` | The GPU drawing |
-| `Follower.swift` | Reactions to the mouse |
-| `Style.swift` | The built-in characters |
-| `Powers.swift` | The superheroes' powers |
-| `Toys.swift` | The toys, and how they are played with |
-| `Play.swift` | The two designs of the settings, and the Mac menu |
-| `Lang.swift` | Languages, with one file each in `Languages/` |
+| `Pose.swift` | Движения |
+| `Rig.swift` | Кости персонажа |
+| `Renderer.swift` | Отрисовка на GPU |
+| `Follower.swift` | Реакции на мышь |
+| `Style.swift` | Встроенные персонажи |
+| `Powers.swift` | Способности супергероев |
+| `Toys.swift` | Игрушки и игра с ними |
+| `Play.swift` | Два оформления настроек и меню Mac |
+| `Lang.swift` | Языки; по файлу на язык в `Languages/` |
+| `Fullscreen.swift`, `SystemState.swift` | Полноэкранный и системный тихий режим, автопауза |
 
-The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change.
+Windows-версия находится в папке `windows/` (C#, без внешних пакетов). `dotnet build` собирает её на компьютере с Windows, а GitHub собирает и проверяет каждое изменение.
 
-On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
+На Mac ваши собственные стили сохраняются в `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` запускает проверки, не перемещая ваш указатель. В `promo/` лежат материалы для видео и картинок и старый генератор звуков для промо.
 
-Inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). All code and drawings here were made from scratch.
+Идея основана на концепте «Cat cursor» [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). Весь код и рисунки здесь созданы с нуля.
