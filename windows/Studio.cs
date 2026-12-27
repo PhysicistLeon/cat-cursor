@@ -377,9 +377,13 @@ sealed class Studio : Window
             if (s.accessory != Accessory.none) Tint(L("edit.itsColour"), x => x.accessoryColor, (x, v) => x.accessoryColor = v);
             side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 8, 0, 12) });
             Head(L("assistant.title")); Note(L("assistant.note"));
+            LocalModelControls();
             Check(L("assistant.enable"), () => model.set.assistant, v => { model.set.assistant = v; model.SaveSoon(); });
-            SettingText("assistant.url", () => model.set.assistantUrl, v => { model.set.assistantUrl = v; model.SaveSoon(); });
-            SettingText("assistant.model", () => model.set.assistantModel, v => { model.set.assistantModel = v; model.SaveSoon(); });
+            if (!model.set.useAutomatic)
+            {
+                SettingText("assistant.url", () => model.set.assistantUrl, v => { model.set.assistantUrl = v; model.SaveSoon(); });
+                SettingText("assistant.model", () => model.set.assistantModel, v => { model.set.assistantModel = v; model.SaveSoon(); });
+            }
             MinuteRow("assistant.every", () => model.set.assistantEvery, v => { model.set.assistantEvery = v; model.SaveSoon(); }, 1, 60, 1);
             Check(L("assistant.screen"), () => model.set.assistantScreen, v => { model.set.assistantScreen = v; model.SaveSoon(); });
             var wiki = Pill("assistant.wiki", OpenAssistantWiki, false); wiki.HorizontalAlignment = HorizontalAlignment.Left; wiki.Background = Toy.B("000000", 0.08); side.Children.Add(wiki);
@@ -392,6 +396,65 @@ sealed class Studio : Window
         b.Resources.Add(typeof(Border), new System.Windows.Style(typeof(Border)) { Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(10)) } });
         b.TextChanged += (o, e) => { if (!filling) put(b.Text); };
         Row(L(key), b);
+    }
+
+    void LocalModelControls()
+    {
+        var settings = model.set;
+        void ButtonRow(string key, Action click)
+        {
+            var b = Pill(key, click, false); b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.Background = Toy.B("000000", 0.08); b.Margin = new Thickness(0, 0, 0, 10);
+            side.Children.Add(b);
+        }
+        if (LocalAi.Installing != null)
+        {
+            var status = Note(LocalAi.Status);
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            timer.Tick += (o, e) => {
+                if (!status.IsLoaded || LocalAi.Installing == null) timer.Stop();
+                else status.Text = LocalAi.Status;
+            };
+            timer.Start();
+            ButtonRow("assistant.cancel", () => LocalAi.Installing?.Cancel());
+            return;
+        }
+        var current = settings.automaticModel;
+        if (current != null)
+        {
+            Check(L("assistant.automatic"), () => settings.useAutomatic, v => {
+                settings.useAutomatic = v; model.SaveSoon(); ReloadCursor();
+            });
+            if (!settings.useAutomatic) return;
+            Note(current.Label);
+        }
+        var choice = LocalAi.Recommend(false);
+        if (choice != null && (current == null || choice.rank > current.rank))
+            ButtonRow(current == null ? "assistant.install" : "assistant.update", () => InstallModel(choice));
+    }
+
+    async void InstallModel(AiChoice choice)
+    {
+        if (LocalAi.Installing != null) return;
+        if (!System.IO.File.Exists(LocalAi.Plugin)) { Tell(L("assistant.missing")); return; }
+        if (System.Windows.MessageBox.Show(this, choice.Label + "\n\n" + L("assistant.confirm"), "Cat Cursor",
+            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        using (var cancel = new System.Threading.CancellationTokenSource())
+        {
+            LocalAi.Status = "llama.cpp…"; LocalAi.Installing = cancel; ReloadCursor();
+            try
+            {
+                await System.Threading.Tasks.Task.Run(() => LocalAi.Install(choice, cancel.Token));
+                cancel.Token.ThrowIfCancellationRequested();
+                var settings = model.set;
+                settings.previousModel = settings.automaticModel;
+                settings.automaticModel = choice;
+                settings.useAutomatic = settings.assistant = true;
+                model.SaveSoon();
+            }
+            catch (Exception ex) { if (!cancel.IsCancellationRequested) Tell(ex.Message); }
+            finally { LocalAi.Installing = null; ReloadCursor(); }
+        }
     }
 
     void OpenAssistantWiki()

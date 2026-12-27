@@ -45,15 +45,79 @@ sealed class AssistantHost : IDisposable
 
     public void Start() { try { Directory.CreateDirectory(dir); Directory.CreateDirectory(wikiDir); } catch { } timer = new Timer(_ => Tick(), null, 0, 1000); }
 
+    Process server;
+    AiChoice running;
+    string endpoint, token;
+    DateTime deadline, nextCheck;
+    bool ready, disposed;
+    void StopServer()
+    {
+        if (server != null)
+        {
+            try { if (!server.HasExited) server.Kill(); } catch (Exception e) { Log(e.Message); }
+            server.Dispose(); server = null;
+        }
+        ready = false; running = null;
+    }
+
+    bool PrepareServer(AiChoice selected)
+    {
+        if (running != selected)
+        {
+            StopProcess(); StopServer();
+            if (selected == null) return true;
+            running = selected;
+            server = LocalAi.Launch(selected, out endpoint, out token);
+            deadline = DateTime.UtcNow.AddMinutes(2);
+        }
+        if (selected == null) return true;
+        if (server == null || server.HasExited) throw new InvalidOperationException("llama-server");
+        if (!ready)
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("llama-server");
+            var req = System.Net.WebRequest.CreateHttp(endpoint + "/models");
+            req.Proxy = null; req.Timeout = req.ReadWriteTimeout = 500;
+            req.Headers["Authorization"] = "Bearer " + token;
+            try { using (req.GetResponse()) ready = true; }
+            catch (System.Net.WebException e) { e.Response?.Dispose(); return false; }
+        }
+        if (DateTime.UtcNow >= nextCheck)
+        {
+            nextCheck = DateTime.UtcNow.AddDays(7);
+            System.Threading.Tasks.Task.Run(() => {
+                var better = LocalAi.Recommend(true);
+                if (better != null && better.rank > selected.rank && model.set.useAutomatic &&
+                    model.set.assistant && model.set.automaticModel == selected && !PolicyState.MuteAdvice && !PolicyState.HideEffects)
+                    overlay.SayExternal(Lang.L("assistant.upgrade"), 10);
+            });
+        }
+        return true;
+    }
+
     void Tick()
     {
         lock (gate)
         {
             try
             {
+                if (disposed) return;
                 bool want = model.set.enabled && model.set.assistant;
-                if (!want) { StopProcess(); UpdateVisible(); return; }
-                if (!File.Exists(pluginPath)) { UpdateVisible(); return; }
+                if (!want) { StopProcess(); StopServer(); UpdateVisible(); return; }
+                if (!File.Exists(pluginPath)) { StopProcess(); StopServer(); UpdateVisible(); return; }
+                try
+                {
+                    if (model.set.useAutomatic && model.set.automaticModel == null) throw new InvalidDataException("Missing automatic model");
+                    if (!PrepareServer(model.set.useAutomatic ? model.set.automaticModel : null)) { UpdateVisible(); return; }
+                }
+                catch (Exception e)
+                {
+                    StopProcess(); StopServer(); UpdateVisible(); Log(e.ToString());
+                    var s = model.set;
+                    if (s.previousModel != null) { s.automaticModel = s.previousModel; s.previousModel = null; }
+                    else { s.assistant = false; s.useAutomatic = false; s.automaticModel = null; }
+                    model.SaveSoon();
+                    overlay.SayExternal(Lang.L("assistant.failed"), 10); return;
+                }
                 WriteConfig();
                 if (proc == null || proc.HasExited) StartProcess();
                 UpdateVisible();
@@ -65,12 +129,12 @@ sealed class AssistantHost : IDisposable
     void WriteConfig()
     {
         var cfg = new Dictionary<string, object> {
-            { "url", model.set.assistantUrl }, { "model", model.set.assistantModel }, { "apiKey", model.set.assistantKey },
+            { "url", ready ? endpoint : model.set.assistantUrl }, { "model", ready ? "cat" : model.set.assistantModel }, { "apiKey", ready ? token : model.set.assistantKey },
             { "wiki", wikiDir }, { "everyMinutes", model.set.assistantEvery }, { "screenshots", model.set.assistantScreen },
             { "parent", Process.GetCurrentProcess().Id }
         };
         string text = json.Serialize(cfg);
-        if (text == lastConfig) return;
+        if (text == lastConfig && File.Exists(configPath)) return;
         try
         {
             Directory.CreateDirectory(dir); string tmp = configPath + ".new";
@@ -78,7 +142,7 @@ sealed class AssistantHost : IDisposable
             if (File.Exists(configPath)) File.Replace(tmp, configPath, null); else File.Move(tmp, configPath);
             lastConfig = text;
         }
-        catch { }
+        catch { StopProcess(); throw; }
     }
 
     void StartProcess()
@@ -185,5 +249,5 @@ sealed class AssistantHost : IDisposable
     }
 
     void Log(string message) { try { File.AppendAllText(Path.Combine(dir, "host.log"), DateTime.Now.ToString("s") + " " + message + "\n", Encoding.UTF8); } catch { } }
-    public void Dispose() { lock (gate) { try { timer?.Dispose(); } catch { } timer = null; StopProcess(); if (wasVisible) { wasVisible = false; VisibleChanged?.Invoke(false); } } }
+    public void Dispose() { lock (gate) { try { timer?.Dispose(); } catch { } timer = null; disposed = true; StopProcess(); StopServer(); if (wasVisible) { wasVisible = false; VisibleChanged?.Invoke(false); } } }
 }

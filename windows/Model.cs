@@ -22,6 +22,8 @@ static class Store
 sealed class Settings
 {
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
+    public AiChoice automaticModel, previousModel;
+    public bool useAutomatic;
     public string assistantUrl = "http://127.0.0.1:8080/v1", assistantModel = "qwen4-35b-a3b-gguf-iq4xs", assistantKey = "local";
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, quietFullscreen = true, quietSystem = true, pauseBattery = true, pauseIdle = true, breakReminder = true, assistant = false, assistantScreen = true, sounds = true;
     public double size = 72, opacity = 1, messageSize = 1.4, soundVolume = 0.5;
