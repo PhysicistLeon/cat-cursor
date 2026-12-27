@@ -187,19 +187,19 @@ struct Studio: View {
 struct Settings: View {
     @ObservedObject var model: Model
     @Binding var tab: Int
-    static let tabs: [(key: String, part: Bit)] = [("edit.coat", .coat), ("edit.face", .pupilSize), ("edit.shape", .ears), ("edit.extras", .extras), ("edit.sticker", .edge), ("tab.cursor", .size)]
+    static let tabs: [(key: String, part: Bit)] = [("edit.coat", .coat), ("edit.face", .pupilSize), ("edit.shape", .ears), ("edit.extras", .extras), ("tab.sounds", .volume), ("tab.cursor", .size)]
     var body: some View {
-        let pic = model.current.animal == .picture, open = pic && (1...3).contains(tab) ? 0 : tab, look = model.look
+        let pic = model.current.animal == .picture, open = pic && (tab == 1 || tab == 3) ? 0 : tab, look = model.look
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                ForEach(Array(Self.tabs.enumerated()).filter { !pic || !(1...3).contains($0.offset) }, id: \.offset) { i, t in
+                ForEach(Array(Self.tabs.enumerated()).filter { !pic || ($0.offset != 1 && $0.offset != 3) }, id: \.offset) { i, t in
                     Button { tab = i } label: { BitView(part: t.part, f: 0.62, style: model.current, side: 34).frame(maxWidth: .infinity).frame(height: 44).background(RoundedRectangle(cornerRadius: 14).fill(open == i ? look.accent : look.card)).contentShape(Rectangle()) }
                         .buttonStyle(.plain).help(L(t.key)).accessibilityLabel(L(t.key)).accessibilityAddTraits(open == i ? .isSelected : [])
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(L(Self.tabs[open].key)).font(.system(size: 15, weight: .bold)).padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
-                ScrollView { Group { if open == 5 { CursorSettings(model: model) } else { StyleEditor(model: model, tab: open) } }.padding(14) }.id(open)
+                ScrollView { Group { if open == 5 { CursorSettings(model: model) } else if open == 4 { SoundSettings(model: model) } else { StyleEditor(model: model, tab: open) } }.padding(14) }.id(open)
             }.background(RoundedRectangle(cornerRadius: 16).fill(look.card))
         }
     }
@@ -248,17 +248,19 @@ struct StyleEditor: View {
                 color(L("edit.eyes"), \.eye); color(L("edit.pupils"), \.pupil)
                 if s.animal == .cat || s.animal == .bunny || s.animal == .bear { Toggle(isOn: bind(\.nose)) { Text(L("edit.nose")).font(.system(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: model.look, style: s)) }
             case 2:
-                slider(L("edit.body"), .body, \.chub, 0.8...1.35); slider(L("edit.head"), .head, \.head, 0.8...1.25); slider(L("edit.ears"), .ears, \.ears, 0.5...1.5); slider(L("edit.tail"), .tail, \.tail, 0.4...1.3)
-                if s.animal != .bunny && s.animal != .bear { slider(L("edit.fluff"), .fluff, \.fluff, 0.8...3) }
+                if !pic {
+                    slider(L("edit.body"), .body, \.chub, 0.8...1.35); slider(L("edit.head"), .head, \.head, 0.8...1.25); slider(L("edit.ears"), .ears, \.ears, 0.5...1.5); slider(L("edit.tail"), .tail, \.tail, 0.4...1.3)
+                    if s.animal != .bunny && s.animal != .bear { slider(L("edit.fluff"), .fluff, \.fluff, 0.8...3) }
+                }
+                slider(L("edit.edgeWidth"), .edge, \.outlineWidth, 0...2); color(L("edit.edgeColour"), \.outline)
+                field(L("edit.says"), Binding(get: { model.current.says }, set: { v in if v != model.current.says { model.edit { $0.word = String(v.prefix(10)) } } }), L("word.meow"))
+                if s.power == .none { color(L("edit.hearts"), \.accent) }
             case 3:
                 tiles(L("edit.wearing"), Accessory.allCases, s.accessory, \.label, { $0.accessory = $1 }) { $0.accessory = $1 }
                 if s.accessory != .none || s.pattern.rawValue >= 6 { color(L("edit.itsColour"), \.accessoryColor) }
                 Tiles(label: L("edit.power"), look: model.look, tint: .hex(s.accent), items: Power.allCases.map { p in .init(id: "\(p)", label: p.label, symbol: Self.powers[p], on: p == s.power, pick: { model.edit { $0.power = p } }) })
                 if s.power != .none { color(L("edit.powerColour"), \.accent) }
-            default:
-                slider(L("edit.edgeWidth"), .edge, \.outlineWidth, 0...2); color(L("edit.edgeColour"), \.outline)
-                field(L("edit.says"), Binding(get: { model.current.says }, set: { v in if v != model.current.says { model.edit { $0.word = String(v.prefix(10)) } } }), L("word.meow"))
-                if s.power == .none { color(L("edit.hearts"), \.accent) }
+            default: EmptyView()
             }
         }.font(.system(size: 12.5)).foregroundStyle(.black).frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: model.current, initial: true) { _, n in
@@ -270,11 +272,6 @@ struct StyleEditor: View {
 
 struct CursorSettings: View {
     @ObservedObject var model: Model
-    @State private var openSounds: Set<String> = []
-    private static let soundItems: [(String, String)] = [
-        ("tap", "move.leftPaw"), ("tap2", "move.rightPaw"), ("roll", "move.roll"), ("purr", "move.purr"), ("fall", "move.fall"),
-        ("voice-cat", "animal.cat"), ("voice-fox", "animal.fox"), ("voice-bunny", "animal.bunny"), ("voice-bear", "animal.bear"), ("voice-dog", "animal.dog"), ("voice-picture", "animal.picture")
-    ]
     private func slider(_ t: String, _ p: Bit, _ b: Binding<Double>, _ r: ClosedRange<Double>, _ done: (() -> Void)? = nil) -> some View { PlaySlider(label: L(t), part: p, look: model.look, style: model.current, range: r, value: b, done: done) }
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(isOn: b) { Text(L(t)) }.toggleStyle(PlayToggle(look: model.look, style: model.current)) }
     private func minutes(_ t: String, _ v: Binding<Int>, _ r: ClosedRange<Int>, _ step: Int) -> some View {
@@ -285,6 +282,44 @@ struct CursorSettings: View {
             Button("+") { v.wrappedValue = min(r.upperBound, v.wrappedValue + step) }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08))).accessibilityLabel(L(t, ["n": "\(v.wrappedValue)"]) + " +")
         }
     }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            slider("cursor.size", .size, $model.size, 36...150); slider("cursor.opacity", .opacity, $model.opacity, 0.3...1)
+            Divider()
+            Tiles(label: L("toy.title"), look: model.look, tint: model.look.accent, items: Plaything.allCases.map { k in .init(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46), on: k == model.toy, pick: { model.toy = k }) }, across: 3)
+            Text(L("toy.note")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            toggle("cursor.hideArrow", $model.hidePointer)
+            toggle("cursor.dot", $model.showDot).disabled(!model.hidePointer)
+            toggle("cursor.typing", $model.hideTyping); toggle("cursor.naps", $model.naps)
+            toggle("cursor.quiet", $model.quietFullscreen)
+            toggle("cursor.quietSystem", $model.quietSystem)
+            toggle("cursor.pauseBattery", $model.pauseBattery)
+            toggle("cursor.pauseIdle", $model.pauseIdle)
+            minutes("cursor.pauseAfter", $model.pauseAfter, 1...60, 1)
+            Divider()
+            Text(L("cursor.breaksTitle")).font(.system(size: 12.5, weight: .bold))
+            toggle("cursor.breakReminder", $model.breakReminder)
+            minutes("cursor.breakAfter", $model.breakAfter, 5...180, 5)
+            minutes("cursor.breakReset", $model.breakReset, 1...10, 1)
+            Divider()
+            toggle("cursor.login", Binding(get: { model.atLogin }, set: { model.atLogin = $0 }))
+            if let e = model.loginError { Text(e).font(.system(size: 11)).foregroundStyle(.red) }
+            Divider()
+            Text(L("cursor.reactsTitle")).font(.system(size: 12.5, weight: .bold))
+            Text(["click", "drag", "scroll", "volume", "gentle", "hard", "opening", "alone"].map { L("reacts.\($0)") }.joined(separator: "\n")).font(.system(size: 12)).lineSpacing(4).foregroundStyle(.black.opacity(0.65))
+            Text(L("cursor.shortcut", ["keys": "Control-Option-Command-C"])).font(.system(size: 12)).foregroundStyle(.black.opacity(0.65))
+        }.font(.system(size: 12.5, weight: .medium)).foregroundStyle(.black).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SoundSettings: View {
+    @ObservedObject var model: Model
+    @State private var openSounds: Set<String> = []
+    private static let soundItems: [(String, String)] = [
+        ("tap", "move.leftPaw"), ("tap2", "move.rightPaw"), ("roll", "move.roll"), ("purr", "move.purr"), ("fall", "move.fall"),
+        ("voice-cat", "animal.cat"), ("voice-fox", "animal.fox"), ("voice-bunny", "animal.bunny"), ("voice-bear", "animal.bear"), ("voice-dog", "animal.dog"), ("voice-picture", "animal.picture")
+    ]
     private func soundGroup(_ family: String, _ key: String) -> some View {
         let list = Sounds.families[family] ?? [family], open = openSounds.contains(family)
         return VStack(alignment: .leading, spacing: 5) {
@@ -323,38 +358,13 @@ struct CursorSettings: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            slider("cursor.size", .size, $model.size, 36...150); slider("cursor.opacity", .opacity, $model.opacity, 0.3...1)
-            Divider()
-            Tiles(label: L("toy.title"), look: model.look, tint: model.look.accent, items: Plaything.allCases.map { k in .init(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46), on: k == model.toy, pick: { model.toy = k }) }, across: 3)
-            Text(L("toy.note")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
-            Divider()
-            toggle("cursor.hideArrow", $model.hidePointer)
-            toggle("cursor.dot", $model.showDot).disabled(!model.hidePointer)
-            toggle("cursor.typing", $model.hideTyping); toggle("cursor.naps", $model.naps)
-            toggle("cursor.quiet", $model.quietFullscreen)
-            toggle("cursor.quietSystem", $model.quietSystem)
-            toggle("cursor.pauseBattery", $model.pauseBattery)
-            toggle("cursor.pauseIdle", $model.pauseIdle)
-            minutes("cursor.pauseAfter", $model.pauseAfter, 1...60, 1)
-            Divider()
-            Text(L("cursor.breaksTitle")).font(.system(size: 12.5, weight: .bold))
-            toggle("cursor.breakReminder", $model.breakReminder)
-            minutes("cursor.breakAfter", $model.breakAfter, 5...180, 5)
-            minutes("cursor.breakReset", $model.breakReset, 1...10, 1)
-            Divider()
-            toggle("cursor.sounds", Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) }))
-            slider("cursor.volume", .volume, $model.soundVolume, 0.05...1) { model.sound(.meow) }.disabled(!model.sounds).opacity(model.sounds ? 1 : 0.45)
+            Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) })) { Text(L("cursor.sounds")) }
+                .toggleStyle(PlayToggle(look: model.look, style: model.current))
+            PlaySlider(label: L("cursor.volume"), part: .volume, look: model.look, style: model.current, range: 0.05...1, value: $model.soundVolume, done: { model.sound(.meow) }).disabled(!model.sounds).opacity(model.sounds ? 1 : 0.45)
             Divider()
             Text(L("sound.title")).font(.system(size: 12.5, weight: .bold))
             Text(L("sound.note")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) { ForEach(Array(Self.soundItems.enumerated()), id: \.offset) { _, item in soundGroup(item.0, item.1) } }
-            Divider()
-            toggle("cursor.login", Binding(get: { model.atLogin }, set: { model.atLogin = $0 }))
-            if let e = model.loginError { Text(e).font(.system(size: 11)).foregroundStyle(.red) }
-            Divider()
-            Text(L("cursor.reactsTitle")).font(.system(size: 12.5, weight: .bold))
-            Text(["click", "drag", "scroll", "volume", "gentle", "hard", "opening", "alone"].map { L("reacts.\($0)") }.joined(separator: "\n")).font(.system(size: 12)).lineSpacing(4).foregroundStyle(.black.opacity(0.65))
-            Text(L("cursor.shortcut", ["keys": "Control-Option-Command-C"])).font(.system(size: 12)).foregroundStyle(.black.opacity(0.65))
         }.font(.system(size: 12.5, weight: .medium)).foregroundStyle(.black).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
