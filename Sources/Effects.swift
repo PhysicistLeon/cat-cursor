@@ -3,6 +3,7 @@ import AppKit
 /// Hand-drawn extras around the character: speech bubble, Zzz, hearts, stars, tap marks.
 enum Effects {
     static func active(_ a: Animator) -> Bool {
+        if a.say != nil { return true }
         if a.toyShow > 0.02 { return true }
         switch a.act {
         case .leftPaw, .rightPaw, .bothPaws, .sleep, .meow, .purr, .fall: return true
@@ -33,6 +34,7 @@ enum Effects {
                 text(c, "Z", at: CGPoint(x: head.x + 12 + 17 * k + sin(k * 7) * 2, y: top + 2 + 36 * k), size: 9 + 9 * k, color: NSColor(white: 0.15, alpha: min(1, k * 6) * (1 - k)), halo: white, tilt: 0.15)
             }
         case .meow:
+            if a.say != nil { break }
             let pop = min(1, t / 0.13), out = max(0, (t - 0.88) / 0.22), k = (pop < 1 ? pop * 1.12 : 1) * (1 - out * 0.35)
             let size = (0.62 + 0.5 * CGFloat(a.loudness)) * k, alpha = 1 - out
             guard size > 0.05 else { break }
@@ -69,6 +71,7 @@ enum Effects {
             }
         default: break
         }
+        if let say = a.say { sayBubble(c, a, f, say) }
         if bones {
             let cols = ["E8536B", "4FB3E0", "E8536B", "4FB3E0", "9A6BE8", "E5B437", "62D08C", "62D08C"]
             for (i, b) in f.bones.enumerated() {
@@ -79,6 +82,30 @@ enum Effects {
         }
     }
 
+    private static func sayBubble(_ c: CGContext, _ a: Animator, _ f: RigFrame, _ s: String) {
+        let lines = s.components(separatedBy: "\n"), shown = a.sayMax - a.sayLeft
+        let al = min(1, CGFloat(shown) / 0.15) * min(1, CGFloat(a.sayLeft) / 0.4)
+        guard al > 0 else { return }
+        var size: CGFloat = 14, maxW: CGFloat = 0
+        while true {
+            maxW = lines.map { ($0 as NSString).size(withAttributes: [.font: bubbleFont(size, $0)]).width }.max() ?? 0
+            if maxW <= CGFloat(canvasW) - 40 || size <= 8 { break }
+            size *= 0.92
+        }
+        let gap = size * 1.28, padX: CGFloat = 10, padY: CGFloat = 8
+        let w = max(60, maxW + padX * 2), h = max(30, CGFloat(lines.count) * gap + padY * 2 - gap * 0.2)
+        let x = min(max(CGFloat(f.head.x), w / 2 + 4), CGFloat(canvasW) - w / 2 - 4)
+        let y = min(CGFloat(canvasH) - h / 2 - 4, max(h / 2 + 4, CGFloat(f.earTop.y) + 28))
+        c.saveGState(); c.setAlpha(al); c.translateBy(x: x, y: y)
+        let scale = 0.9 + 0.1 * min(1, CGFloat(shown) / 0.13); c.scaleBy(x: scale, y: scale)
+        oval(c, CGRect(x: -6, y: -h / 2 - 15, width: 10, height: 9), 2)
+        oval(c, CGRect(x: -4, y: -h / 2 - 23, width: 5, height: 4.5), 1.6)
+        let path = CGPath(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerWidth: 10, cornerHeight: 10, transform: nil)
+        c.addPath(path); c.setFillColor(NSColor(hex: "FAFAF7").cgColor); c.fillPath()
+        c.addPath(path); c.setStrokeColor(NSColor(white: 0.04, alpha: 1).cgColor); c.setLineWidth(2.2); c.strokePath()
+        for (i, line) in lines.enumerated() { text(c, line, at: CGPoint(x: 0, y: h / 2 - padY - gap * (CGFloat(i) + 0.5)), size: size, color: NSColor(white: 0.04, alpha: 1), halo: nil, tilt: 0) }
+        c.restoreGState()
+    }
     private static func line(_ c: CGContext, _ p: [CGPoint], _ col: NSColor, _ w: CGFloat, halo: NSColor?) {
         if let halo { c.addLines(between: p); c.setLineWidth(w + 2.4); c.setStrokeColor(halo.cgColor); c.strokePath() }
         c.addLines(between: p); c.setLineWidth(w); c.setStrokeColor(col.cgColor); c.strokePath()

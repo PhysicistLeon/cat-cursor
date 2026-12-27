@@ -14,8 +14,8 @@ static class SystemState
         return s.acLine == 0;       // 0 = running on battery, 1 = plugged in, 255 = unknown
     }
 
-    public static bool ShouldPause(bool onBattery, double idleSeconds, bool pauseBattery, bool pauseIdle) =>
-        (pauseBattery && onBattery) || (pauseIdle && idleSeconds >= IdleSeconds);
+    public static bool ShouldPause(bool onBattery, double idleSeconds, bool pauseBattery, bool pauseIdle, double idleAfter = IdleSeconds) =>
+        (pauseBattery && onBattery) || (pauseIdle && idleSeconds >= idleAfter);
 
     public static double IdleForSeconds(uint lastInputTick)
     {
@@ -65,4 +65,31 @@ static class SystemState
         try { return Convert.ToInt64(value); }
         catch (Exception e) when (e is InvalidCastException || e is FormatException || e is OverflowException) { return 0; }
     }
+}
+
+/// Counts continuous work time. A long enough pause in input resets it, and every rest interval sets Due once.
+sealed class RestReminder
+{
+    public double RestAfterSeconds = 25 * 60, ResetIdleSeconds = 60;
+    public double Active { get; private set; }
+    public bool Due { get; private set; }
+    int announced;
+    public int Minutes => (int)Math.Floor(Active / 60);
+
+    public void Configure(double restAfter, double resetIdle)
+    {
+        restAfter = Math.Max(60, restAfter); resetIdle = Math.Max(1, resetIdle);
+        if (Math.Abs(RestAfterSeconds - restAfter) > 0.01) { RestAfterSeconds = restAfter; announced = (int)Math.Floor(Active / RestAfterSeconds); }
+        ResetIdleSeconds = resetIdle;
+    }
+
+    public void Step(double dt, double systemIdle)
+    {
+        if (systemIdle >= ResetIdleSeconds) { Active = 0; announced = 0; Due = false; return; }
+        if (dt > 0) Active += dt;
+        int level = (int)Math.Floor(Active / RestAfterSeconds);
+        if (level > announced) { announced = level; Due = true; }
+    }
+
+    public void Clear() { Due = false; announced = (int)Math.Floor(Active / RestAfterSeconds); }
 }

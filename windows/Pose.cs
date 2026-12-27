@@ -76,6 +76,7 @@ sealed class Animator
     public float gait = 1.3f;       // cycles per second, set by the follower
     public bool held;               // button still down: keep the paw on the ground
     public float rollAngle, rollSpeed = 5, loudness = 0.7f;
+    public string say; public float sayLeft, sayMax;      // a custom speech bubble, such as the rest reminder
     float blinkAt = 2, twitchAt = 3;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops
@@ -96,11 +97,12 @@ sealed class Animator
         if (a == Act.roll) rollAngle = 0;
         if (a == Act.play) toy = toys.Pick();
     }
-    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; }
+    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; say = null; sayLeft = sayMax = 0; }
 
     public void step(float dt)
     {
         time += dt;
+        if (sayLeft > 0) { sayLeft -= dt; if (sayLeft <= 0) { sayLeft = 0; say = null; } }
         // While the button is held, freeze the tap at the moment of contact.
         if (held && (act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws) && t > 0.16f) t = 0.16f; else t += dt;
         if (act.Duration() is float d && t > d) t = d;

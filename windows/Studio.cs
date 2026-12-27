@@ -385,7 +385,11 @@ sealed class Studio : Window
         Check(L("cursor.quiet"), () => c.quietFullscreen, v => { c.quietFullscreen = v; model.SaveSoon(); });
         Check(L("cursor.quietSystem"), () => c.quietSystem, v => { c.quietSystem = v; model.SaveSoon(); });
         Check(L("cursor.pauseBattery"), () => c.pauseBattery, v => { c.pauseBattery = v; model.SaveSoon(); });
-        Check(L("cursor.pauseIdle"), () => c.pauseIdle, v => { c.pauseIdle = v; model.SaveSoon(); }); Line();
+        Check(L("cursor.pauseIdle"), () => c.pauseIdle, v => { c.pauseIdle = v; model.SaveSoon(); });
+        MinuteRow("cursor.pauseAfter", () => c.pauseAfter, v => { c.pauseAfter = v; model.SaveSoon(); }, 1, 60, 1); Line();
+        Head(L("cursor.breaksTitle")); Check(L("cursor.breakReminder"), () => c.breakReminder, v => { c.breakReminder = v; model.SaveSoon(); });
+        MinuteRow("cursor.breakAfter", () => c.breakAfter, v => { c.breakAfter = v; model.SaveSoon(); }, 5, 180, 5);
+        MinuteRow("cursor.breakReset", () => c.breakReset, v => { c.breakReset = v; model.SaveSoon(); }, 1, 10, 1); Line();
         Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
         vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds; Line();
         Head(L("sound.title")); Note(L("sound.note"));
@@ -395,6 +399,21 @@ sealed class Studio : Window
         Head(L("cursor.reactsTitle"));
         Note(string.Join("\n", new[] { "click", "drag", "scroll", "volume", "gentle", "hard", "opening", "alone" }.Select(k => L("reacts." + k))));
         Note(L("cursor.shortcut", "keys", "Ctrl + Alt + Shift + C"));
+    }
+
+    void MinuteRow(string key, Func<int> get, Action<int> put, int min, int max, int step)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        void StepButton(string text, int delta, Thickness margin)
+        {
+            var b = Pill("", () => { int now = get(), next = Math.Max(min, Math.Min(max, now + delta)); if (next != now) { put(next); ReloadCursor(); } }, false);
+            b.Content = text; b.Margin = margin; b.Background = Toy.B("000000", 0.08); AutomationProperties.SetName(b, L(key, "n", get().ToString()) + " " + text); buttons.Children.Add(b);
+        }
+        StepButton("−", -step, new Thickness(0)); StepButton("+", step, new Thickness(6, 0, 0, 0));
+        DockPanel.SetDock(buttons, Dock.Right); row.Children.Add(buttons);
+        row.Children.Add(new TextBlock { Text = L(key, "n", get().ToString()), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        side.Children.Add(row);
     }
 
     void SoundRow(string family, string key)

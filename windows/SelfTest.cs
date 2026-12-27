@@ -25,6 +25,10 @@ static class SelfTest
         Check("a full-screen window covers the display", Fullscreen.Covers(new Native.RECT { l = 0, t = 0, r = 1920, b = 1080 }, mon));
         Check("a maximized window above the taskbar is not full screen", !Fullscreen.Covers(new Native.RECT { l = 0, t = 0, r = 1920, b = 1040 }, mon));
         Check("auto-pause reacts to battery and long idle", SystemState.ShouldPause(true, 0, true, true) && !SystemState.ShouldPause(false, 60, true, true) && SystemState.ShouldPause(false, SystemState.IdleSeconds + 1, true, true) && !SystemState.ShouldPause(true, 999, false, false) && !SystemState.ShouldPause(false, 999, true, false));
+        var rr = new RestReminder(); rr.Configure(1500, 60); for (int i = 0; i < 1499; i++) rr.Step(1, 0);
+        Check("work timer waits 25 minutes", !rr.Due); rr.Step(1, 0); Check("work timer reminds at 25 minutes", rr.Due && rr.Minutes == 25);
+        rr.Clear(); rr.Step(1, 0); Check("work timer does not repeat immediately", !rr.Due); rr.Step(1, 60); Check("one minute of rest resets the work timer", rr.Active == 0 && !rr.Due);
+        var customRest = new RestReminder(); customRest.Configure(600, 30); for (int i = 0; i < 600; i++) customRest.Step(1, 0); Check("work timer intervals are adjustable", customRest.Due && customRest.Minutes == 10);
         bool stateReadable = true; try { SystemState.OnBattery(); SystemState.SystemQuietActive(); } catch { stateReadable = false; }
         Check("system status is readable", stateReadable);
         var bubble = new Animator { heading = -2.3f }; bubble.play(Act.meow); bubble.seek(0.15f);
@@ -36,6 +40,8 @@ static class SelfTest
             for (int i = 0; i < a.Length; i += 4) { if (a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3]) diff++; if (b[i + 3] > 0) solid++; }
             Check("quiet hides effects and keeps the character", diff > 0 && solid > 1000, $"diff {diff}, cat {solid}");
         }
+        var reminded = new Animator { heading = -2.3f }; reminded.play(Act.meow); reminded.seek(0.15f); reminded.say = Lang.L("rest.message", "minutes", "25"); reminded.sayMax = 8; reminded.sayLeft = 4;
+        using (var shot = new Surface(240, 220)) { Still.Live(shot, reminded, Style.Builtins[0], 1f); Check("rest reminder draws a speech bubble", Effects.Active(reminded)); }
         var f = Fresh(); Check("settles to idle", f.anim.act == Act.idle, f.anim.act);
         var paw = Rig.ProjectGround(M.cos(f.anim.heading) * 33, M.sin(f.anim.heading) * 33);
         Check("paws rest on the pointer", M.hypot(f.pos.x + paw.x * 0.72 - 500, f.pos.y + paw.y * 0.72 - 501) < 2);
@@ -93,8 +99,8 @@ static class SelfTest
         var js = new System.Web.Script.Serialization.JavaScriptSerializer(); int lost = 0;
         for (int i = 0; i < 200; i++) { var r = Style.Surprise(); if (Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(r.ToJson()))).Key != r.Key) lost++; } Check("styles survive saving", lost == 0, lost);
         var mac = Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"id\":\"X\",\"name\":\"From a Mac\",\"animal\":\"fox\",\"pattern\":2,\"accessory\":\"bow\",\"fluff\":2.4000000953674316,\"nose\":true,\"emoji\":\"\U0001F438\"}")); Check("opens a style made on a Mac", mac.animal == Animal.fox && mac.pattern == Pattern.tuxedo && mac.accessory == Accessory.bow && mac.nose);
-        var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.set.quietFullscreen = false; a1.set.quietSystem = false; a1.set.pauseBattery = false; a1.set.pauseIdle = false; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
-        a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3 && !b1.set.quietFullscreen && !b1.set.quietSystem && !b1.set.pauseBattery && !b1.set.pauseIdle); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
+        var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.set.quietFullscreen = false; a1.set.quietSystem = false; a1.set.pauseBattery = false; a1.set.pauseIdle = false; a1.set.breakReminder = false; a1.set.breakAfter = 40; a1.set.breakReset = 2; a1.set.pauseAfter = 5; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
+        a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3 && !b1.set.quietFullscreen && !b1.set.quietSystem && !b1.set.pauseBattery && !b1.set.pauseIdle && !b1.set.breakReminder && b1.set.breakAfter == 40 && b1.set.breakReset == 2 && b1.set.pauseAfter == 5); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
         byte[] MakeWav()
         {
             using (var ms = new MemoryStream())

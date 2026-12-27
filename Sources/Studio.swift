@@ -277,6 +277,14 @@ struct CursorSettings: View {
     ]
     private func slider(_ t: String, _ p: Bit, _ b: Binding<Double>, _ r: ClosedRange<Double>, _ done: (() -> Void)? = nil) -> some View { PlaySlider(label: L(t), part: p, look: model.look, style: model.current, range: r, value: b, done: done) }
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(isOn: b) { Text(L(t)) }.toggleStyle(PlayToggle(look: model.look, style: model.current)) }
+    private func minutes(_ t: String, _ v: Binding<Int>, _ r: ClosedRange<Int>, _ step: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(L(t, ["n": "\(v.wrappedValue)"])).font(.system(size: 12.5, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("−") { v.wrappedValue = max(r.lowerBound, v.wrappedValue - step) }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08))).accessibilityLabel(L(t, ["n": "\(v.wrappedValue)"]) + " −")
+            Button("+") { v.wrappedValue = min(r.upperBound, v.wrappedValue + step) }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08))).accessibilityLabel(L(t, ["n": "\(v.wrappedValue)"]) + " +")
+        }
+    }
     private func soundGroup(_ family: String, _ key: String) -> some View {
         let list = Sounds.families[family] ?? [family], open = openSounds.contains(family)
         return VStack(alignment: .leading, spacing: 5) {
@@ -327,6 +335,12 @@ struct CursorSettings: View {
             toggle("cursor.quietSystem", $model.quietSystem)
             toggle("cursor.pauseBattery", $model.pauseBattery)
             toggle("cursor.pauseIdle", $model.pauseIdle)
+            minutes("cursor.pauseAfter", $model.pauseAfter, 1...60, 1)
+            Divider()
+            Text(L("cursor.breaksTitle")).font(.system(size: 12.5, weight: .bold))
+            toggle("cursor.breakReminder", $model.breakReminder)
+            minutes("cursor.breakAfter", $model.breakAfter, 5...180, 5)
+            minutes("cursor.breakReset", $model.breakReset, 1...10, 1)
             Divider()
             toggle("cursor.sounds", Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) }))
             slider("cursor.volume", .volume, $model.soundVolume, 0.05...1) { model.sound(.meow) }.disabled(!model.sounds).opacity(model.sounds ? 1 : 0.45)

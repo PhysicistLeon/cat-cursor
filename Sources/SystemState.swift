@@ -8,8 +8,8 @@ import IOKit.ps
 enum SystemState {
     static let idleLimit: TimeInterval = 120
 
-    static func shouldPause(onBattery: Bool, idle: TimeInterval, battery: Bool, idleOn: Bool) -> Bool {
-        (battery && onBattery) || (idleOn && idle >= idleLimit)
+    static func shouldPause(onBattery: Bool, idle: TimeInterval, battery: Bool, idleOn: Bool, idleAfter: TimeInterval = idleLimit) -> Bool {
+        (battery && onBattery) || (idleOn && idle >= idleAfter)
     }
 
     static func onBattery() -> Bool {
@@ -54,4 +54,29 @@ enum SystemState {
     static func cameraInUse() -> Bool {
         AVCaptureDevice.devices(for: .video).contains { $0.isInUseByAnotherApplication }
     }
+}
+
+/// Counts continuous work time. A long enough pause in input resets it, and every rest interval sets due once.
+final class RestReminder {
+    static let defaultRestAfter: TimeInterval = 25 * 60, defaultResetIdle: TimeInterval = 60
+    private(set) var restAfter = defaultRestAfter, resetIdle = defaultResetIdle
+    private(set) var active: TimeInterval = 0
+    private(set) var due = false
+    private var announced = 0
+    var minutes: Int { Int(floor(active / 60)) }
+
+    func configure(restAfter: TimeInterval, resetIdle: TimeInterval) {
+        let rest = max(60, restAfter), reset = max(1, resetIdle)
+        if abs(self.restAfter - rest) > 0.01 { self.restAfter = rest; announced = Int(floor(active / rest)) }
+        self.resetIdle = reset
+    }
+
+    func step(_ dt: TimeInterval, _ systemIdle: TimeInterval) {
+        if systemIdle >= resetIdle { active = 0; announced = 0; due = false; return }
+        if dt > 0 { active += dt }
+        let level = Int(floor(active / restAfter))
+        if level > announced { announced = level; due = true }
+    }
+
+    func clear() { due = false; announced = Int(floor(active / restAfter)) }
 }

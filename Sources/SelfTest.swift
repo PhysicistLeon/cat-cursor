@@ -17,6 +17,10 @@ enum SelfTest {
         check("a full-screen window covers the display", Fullscreen.covers(display, display))
         check("a window above the Dock is not full screen", !Fullscreen.covers(CGRect(x: 0, y: 0, width: 1920, height: 1040), display))
         check("auto-pause reacts to battery and long idle", SystemState.shouldPause(onBattery: true, idle: 0, battery: true, idleOn: true) && !SystemState.shouldPause(onBattery: false, idle: 60, battery: true, idleOn: true) && SystemState.shouldPause(onBattery: false, idle: SystemState.idleLimit + 1, battery: true, idleOn: true) && !SystemState.shouldPause(onBattery: true, idle: 999, battery: false, idleOn: false))
+        let rr = RestReminder(); rr.configure(restAfter: 1500, resetIdle: 60); for _ in 0..<1499 { rr.step(1, 0) }
+        check("work timer waits 25 minutes", !rr.due); rr.step(1, 0); check("work timer reminds at 25 minutes", rr.due && rr.minutes == 25)
+        rr.clear(); rr.step(1, 0); check("work timer does not repeat immediately", !rr.due); rr.step(1, 60); check("one minute of rest resets the work timer", rr.active == 0 && !rr.due)
+        let customRest = RestReminder(); customRest.configure(restAfter: 600, resetIdle: 30); for _ in 0..<600 { customRest.step(1, 0) }; check("work timer intervals are adjustable", customRest.due && customRest.minutes == 10)
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
         let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
         check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)

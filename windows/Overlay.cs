@@ -77,7 +77,7 @@ sealed class Overlay
         Native.timeBeginPeriod(1);
         using (var win = new Layer(false)) using (var ears = new Ears())
         {
-            yarn = new Yarn(); follower = new Follower(); Quiet = false;
+            yarn = new Yarn(); follower = new Follower(); Quiet = false; var rest = new RestReminder();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false, paused = false; uint lastInput = 0; string pointer = "";
@@ -91,6 +91,8 @@ sealed class Overlay
                 var ci = new Native.CURSORINFO { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.CURSORINFO)) }; bool known = Native.GetCursorInfo(ref ci);
 
                 var li = new Native.LASTINPUT { size = 8 }; Native.GetLastInputInfo(ref li); bool typed = li.time != lastInput && ears.events == 0; lastInput = li.time;
+                double idleNow = SystemState.IdleForSeconds(li.time);
+                rest.Configure(model.set.breakAfter * 60.0, model.set.breakReset * 60.0); rest.Step(dt, idleNow);
                 if (slow > 0.2)     // things that only need checking a few times a second
                 {
                     slow = 0; swapped = Native.GetSystemMetrics(23) != 0;
@@ -101,9 +103,9 @@ sealed class Overlay
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
                     Quiet = script == null && ((model.set.quietFullscreen && Fullscreen.Active()) || (model.set.quietSystem && SystemState.SystemQuietActive()));
-                    paused = script == null && SystemState.ShouldPause(SystemState.OnBattery(), SystemState.IdleForSeconds(li.time), model.set.pauseBattery, model.set.pauseIdle);
-                    var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere; away |= paused;
-                    if (!away) win.Raise();     // the taskbar comes forward whenever it is used
+                    paused = script == null && SystemState.ShouldPause(SystemState.OnBattery(), idleNow, model.set.pauseBattery, model.set.pauseIdle, model.set.pauseAfter * 60.0);
+                    var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
+                    if (!away && !paused) win.Raise();     // the taskbar comes forward whenever it is used
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
                 // Windows hides clicks in administrator programs from us, so there the guess would be wrong.
@@ -119,15 +121,29 @@ sealed class Overlay
 
                 double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy);
                 var was = follower.pos; follower.step(dt, m);
-                if (script == null && !Quiet && !away && follower.cue is Act cue) model.Sound(cue);
+                if (script == null && rest.Due)
+                {
+                    if (!model.set.breakReminder) rest.Clear();
+                    else if (!away && !Quiet)
+                    {
+                        follower.anim.loudness = 0.65f;
+                        follower.anim.say = Lang.L("rest.message", "minutes", rest.Minutes.ToString());
+                        follower.anim.sayMax = 8f; follower.anim.sayLeft = 8f;
+                        follower.anim.play(Act.meow, true);
+                        rest.Clear();
+                    }
+                }
+                bool showReminder = follower.anim.sayLeft > 0;
+                bool hide = away || (paused && !showReminder);
+                if (script == null && !Quiet && !hide && follower.cue is Act cue) model.Sound(cue);
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
-                string want = script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
+                string want = script != null || !model.set.hidePointer || hide ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
                 if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
                 if (raise > 2) raise = 0;
 
-                fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
+                fade += ((typing || hide ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;
                 int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
                 if (fade > 0.01 || script != null)
@@ -136,7 +152,7 @@ sealed class Overlay
                     win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
                 }
                 else win.Present(left, bottom - h, 0);
-                if (Quiet || away) yarn.SetQuiet(true); else { yarn.SetQuiet(false); yarn.Step(dt, at, m.left, S); }
+                if (Quiet || hide) yarn.SetQuiet(true); else { yarn.SetQuiet(false); yarn.Step(dt, at, m.left, S); }
                 HasYarn = yarn.Present;
 
                 // Napping costs next to nothing: drop the frame rate when little is happening.

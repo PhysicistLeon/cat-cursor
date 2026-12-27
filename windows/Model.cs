@@ -22,8 +22,9 @@ static class Store
 sealed class Settings
 {
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
-    public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, quietFullscreen = true, quietSystem = true, pauseBattery = true, pauseIdle = true, sounds = true;
+    public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, quietFullscreen = true, quietSystem = true, pauseBattery = true, pauseIdle = true, breakReminder = true, sounds = true;
     public double size = 72, opacity = 1, soundVolume = 0.5;
+    public int breakAfter = 25, breakReset = 1, pauseAfter = 2;
     public List<string> disabledSounds = new List<string>(), disabledVariants = new List<string>();
     public Dictionary<string, string> customSounds = new Dictionary<string, string>();
 }
@@ -47,6 +48,7 @@ sealed class Model
         var js = new JavaScriptSerializer(); string s = Path.Combine(Store.Folder, "settings.json"), l = Path.Combine(Store.Folder, "styles.json");
         try { if (File.Exists(s)) set = js.Deserialize<Settings>(File.ReadAllText(s)) ?? set; } catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IOException) { }
         set.size = Math.Max(36, Math.Min(150, set.size)); set.opacity = Math.Max(0.3, Math.Min(1, set.opacity)); set.soundVolume = Math.Max(0.05, Math.Min(1, set.soundVolume));
+        set.breakAfter = Math.Max(5, Math.Min(180, set.breakAfter)); set.breakReset = Math.Max(1, Math.Min(10, set.breakReset)); set.pauseAfter = Math.Max(1, Math.Min(60, set.pauseAfter));
         if (set.disabledSounds == null) set.disabledSounds = new List<string>();
         if (set.disabledVariants == null) set.disabledVariants = new List<string>();
         if (set.customSounds == null) set.customSounds = new Dictionary<string, string>();

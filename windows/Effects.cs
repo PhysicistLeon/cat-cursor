@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -22,7 +23,7 @@ static class Effects
     }
     static readonly System.Collections.Generic.Dictionary<string, FontFamily> fonts = new System.Collections.Generic.Dictionary<string, FontFamily>();
 
-    public static bool Active(Animator a) => a.toyShow > 0.02f || a.act == Act.leftPaw || a.act == Act.rightPaw || a.act == Act.bothPaws || a.act == Act.sleep || a.act == Act.meow || a.act == Act.purr || a.act == Act.fall;
+    public static bool Active(Animator a) => !string.IsNullOrEmpty(a.say) || a.toyShow > 0.02f || a.act == Act.leftPaw || a.act == Act.rightPaw || a.act == Act.bothPaws || a.act == Act.sleep || a.act == Act.meow || a.act == Act.purr || a.act == Act.fall;
 
     /// Sets up `g` so that canvas units, y up, land on the picture.
     public static void Setup(Graphics g, int h, float scale, float ox = 0, float oy = 0)
@@ -61,6 +62,7 @@ static class Effects
                 break;
             case Act.meow:
             {
+                if (!string.IsNullOrEmpty(a.say)) break;
                 float pop = Math.Min(1, t / 0.13f), fade = Math.Max(0, (t - 0.88f) / 0.22f), size = (0.62f + 0.5f * a.loudness) * (pop < 1 ? pop * 1.12f : 1) * (1 - fade * 0.35f), al = 1 - fade;
                 if (size <= 0.05f) break;
                 float left = Math.Cos(a.heading) > 0.2 ? 1 : -1, w = Math.Max(60, Width(s.Says, 23) + 28), half = w / 2 * size;
@@ -94,6 +96,7 @@ static class Effects
                 break;
             }
         }
+        if (!string.IsNullOrEmpty(a.say)) Say(g, a, f);
         if (!bones) return;
         var cols = new[] { "E8536B", "4FB3E0", "E8536B", "4FB3E0", "9A6BE8", "E5B437", "62D08C", "62D08C" };
         for (int i = 0; i < f.bones.Count; i++)
@@ -104,6 +107,32 @@ static class Effects
         }
     }
 
+    static GraphicsPath Rounded(float x, float y, float w, float h, float r)
+    {
+        float rr = Math.Min(r, Math.Min(w, h) / 2f); var pts = new List<PointF>();
+        void Arc(float cx, float cy, double a0) { for (int i = 0; i <= 6; i++) { double a = a0 + i * Math.PI / 12; pts.Add(new PointF((float)(cx + rr * Math.Cos(a)), (float)(cy + rr * Math.Sin(a)))); } }
+        Arc(x + w - rr, y + rr, -Math.PI / 2); Arc(x + w - rr, y + h - rr, 0); Arc(x + rr, y + h - rr, Math.PI / 2); Arc(x + rr, y + rr, Math.PI);
+        var p = new GraphicsPath(); p.AddPolygon(pts.ToArray()); p.CloseFigure(); return p;
+    }
+    static void Say(Graphics g, Animator a, RigFrame f)
+    {
+        var lines = a.say.Split('\n'); float size = 14f, maxW;
+        while (true) { maxW = lines.Max(l => Width(l, size)); if (maxW <= Rig.CanvasW - 40 || size <= 8f) break; size *= 0.92f; }
+        float gap = size * 1.28f, padX = 10f, padY = 8f, w = Math.Max(60f, maxW + padX * 2), h = Math.Max(30f, lines.Length * gap + padY * 2 - gap * 0.2f);
+        float x = Math.Min(Math.Max(f.head.x, w / 2 + 4), Rig.CanvasW - w / 2 - 4);
+        float y = Math.Min(Rig.CanvasH - h / 2 - 4, Math.Max(h / 2 + 4, f.earTop.y + 28));
+        float shown = a.sayMax - a.sayLeft, al = Math.Min(1f, shown / 0.15f) * Math.Min(1f, a.sayLeft / 0.4f);
+        if (al <= 0) return;
+        var st = g.Save(); g.TranslateTransform(x, y); float scale = 0.9f + 0.1f * Math.Min(1f, shown / 0.13f); g.ScaleTransform(scale, scale);
+        Oval(g, new RectangleF(-6, -h / 2 - 15, 10, 9), 2, al); Oval(g, new RectangleF(-4, -h / 2 - 23, 5, 4.5f), 1.6f, al);
+        using (var path = Rounded(-w / 2, -h / 2, w, h, 10))
+        {
+            using (var b = new SolidBrush(Fade(White, al))) g.FillPath(b, path);
+            using (var p = Round(Grey(0.04, al), 2.2f)) g.DrawPath(p, path);
+        }
+        for (int i = 0; i < lines.Length; i++) Text(g, lines[i], 0, h / 2 - padY - gap * (i + 0.5f), size, Grey(0.04, al), null, 0f);
+        g.Restore(st);
+    }
     static Pen Round(Color c, float w) => new Pen(c, w) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
     static void Line(Graphics g, PointF[] p, Color c, float w, Color? halo)
     {
