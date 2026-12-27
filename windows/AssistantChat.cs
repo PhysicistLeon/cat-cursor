@@ -16,7 +16,7 @@ sealed class AssistantChatWindow : Window
     readonly StackPanel messages = new StackPanel();
     readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     readonly TextBox input = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 46, MaxHeight = 110, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 15, Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center };
-    readonly Button send;
+    readonly Button send, newChat;
     readonly TextBlock status = new TextBlock { Text = Lang.L("assistant.thinking"), FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(110, 90, 65)), Visibility = Visibility.Collapsed, Margin = new Thickness(2, 0, 0, 6) };
     bool busy;
 
@@ -41,10 +41,13 @@ sealed class AssistantChatWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var header = new Grid { Margin = new Thickness(0, 0, 0, 8), Background = Brushes.Transparent, Cursor = Cursors.SizeAll };
-        header.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is DependencyObject d && !(d is Button)) { try { DragMove(); } catch { } } e.Handled = true; };
+        header.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is DependencyObject d && !InsideButton(d)) { try { DragMove(); } catch { } } e.Handled = true; };
         header.Children.Add(new TextBlock { Text = Lang.L("assistant.chatTitle"), FontSize = 17, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Ink), VerticalAlignment = VerticalAlignment.Center });
-        var close = new Button { Content = "✕", Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Right, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Ink), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, ToolTip = Lang.L("assistant.close") };
-        close.Click += (s, e) => Close(); header.Children.Add(close);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        newChat = new Button { Content = Lang.L("assistant.newChat"), Height = 28, Padding = new Thickness(10, 0, 10, 0), FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Ink), Background = new SolidColorBrush(Accent), BorderBrush = new SolidColorBrush(Ink), BorderThickness = new Thickness(1.2), Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 8, 0) };
+        newChat.Click += (s, e) => StartNewDialog(); actions.Children.Add(newChat);
+        var close = new Button { Content = "✕", Width = 28, Height = 28, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Ink), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, ToolTip = Lang.L("assistant.close") };
+        close.Click += (s, e) => Close(); actions.Children.Add(close); header.Children.Add(actions);
         Grid.SetRow(header, 0); grid.Children.Add(header);
 
         scroll.Content = messages; scroll.Margin = new Thickness(0, 0, 0, 6); scroll.Padding = new Thickness(0, 0, 4, 0);
@@ -74,17 +77,29 @@ sealed class AssistantChatWindow : Window
 
     public void FocusInput() { input.Focus(); Keyboard.Focus(input); }
 
+    static bool InsideButton(DependencyObject d)
+    {
+        while (d != null) { if (d is Button) return true; d = VisualTreeHelper.GetParent(d); }
+        return false;
+    }
+
     public void Receive(string text)
     {
-        busy = false; send.IsEnabled = true; status.Visibility = Visibility.Collapsed;
+        busy = false; send.IsEnabled = true; newChat.IsEnabled = true; status.Visibility = Visibility.Collapsed;
         AddBubble(text, false); FocusInput();
+    }
+
+    void StartNewDialog()
+    {
+        if (busy) return;
+        messages.Children.Clear(); host.ResetChat(); FocusInput();
     }
 
     void SendClick()
     {
         if (busy) return;
         string text = input.Text.Trim(); if (text.Length == 0) return;
-        input.Clear(); AddBubble(text, true); busy = true; send.IsEnabled = false; status.Visibility = Visibility.Visible;
+        input.Clear(); AddBubble(text, true); busy = true; send.IsEnabled = false; newChat.IsEnabled = false; status.Visibility = Visibility.Visible;
         host.SendAsk(text);
     }
 

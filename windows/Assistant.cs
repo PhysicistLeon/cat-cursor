@@ -131,6 +131,14 @@ sealed class AssistantHost : IDisposable
     }
     public void SendSummary() => Send("dialog", new Dictionary<string, object> { { "type", "ask" }, { "mode", "summary" } });
     public void SendHistory() => Send("dialog", new Dictionary<string, object> { { "type", "history" } });
+    public void ResetChat()
+    {
+        lock (gate)
+        {
+            if (proc == null || proc.HasExited) return;
+            try { proc.StandardInput.WriteLine(json.Serialize(new Dictionary<string, object> { { "type", "chatReset" } })); proc.StandardInput.Flush(); } catch { }
+        }
+    }
     void Send(string kind, Dictionary<string, object> command)
     {
         lock (gate)

@@ -130,6 +130,7 @@
     "assistant.wiki": "wiki メモリを開く",
     "assistant.ask": "メッセージを書く…",
     "assistant.chatTitle": "アシスタントとのチャット",
+    "assistant.newChat": "新しい会話",
     "assistant.placeholder": "メッセージを入力…（Shift+Enterで改行）",
     "assistant.thinking": "アシスタントが考えています…",
     "assistant.summary": "一日のまとめ",
