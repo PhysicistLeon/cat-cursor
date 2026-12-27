@@ -175,4 +175,19 @@ static class SystemVolume
         }
         catch (COMException) { all = null; return null; }
     }
+    public static bool Write(float level)
+    {
+        try
+        {
+            all = all ?? (IEnumerator)new Enumerator();
+            if (all.GetDefaultAudioEndpoint(0, 1, out var d) != 0) return false;      // no speakers
+            var iid = typeof(IVolume).GUID; int hr = d.Activate(ref iid, 23, IntPtr.Zero, out var o); Marshal.ReleaseComObject(d);
+            if (hr != 0) return false;
+            var v = (IVolume)o;
+            hr = v.SetMasterVolumeLevelScalar(Math.Max(0f, Math.Min(1f, level)), IntPtr.Zero);
+            if (hr == 0 && level > 0) v.SetMute(false, IntPtr.Zero);
+            Marshal.ReleaseComObject(o); return hr == 0;
+        }
+        catch (COMException) { all = null; return false; }
+    }
 }
