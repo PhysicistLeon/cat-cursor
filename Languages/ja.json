@@ -137,6 +137,8 @@
     "assistant.installFailed": "アシスタントをインストールできませんでした。assistant/host.log を確認してください。",
     "assistant.yes": "はい",
     "assistant.no": "いいえ",
+    "assistant.proactive": "プロアクティブな提案",
+    "assistant.proactiveReset": "プロアクティブな判断を忘れる",
     "assistant.enable": "アシスタントを有効にする",
     "assistant.url": "LLM の URL（OpenAI API）",
     "assistant.model": "モデル",

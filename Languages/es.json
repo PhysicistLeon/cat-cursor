@@ -137,6 +137,8 @@
     "assistant.installFailed": "No se pudo instalar el asistente. Consulta assistant/host.log.",
     "assistant.yes": "Sí",
     "assistant.no": "No",
+    "assistant.proactive": "Sugerencias proactivas",
+    "assistant.proactiveReset": "Olvidar decisiones proactivas",
     "assistant.enable": "Activar el asistente",
     "assistant.url": "URL de la LLM (API OpenAI)",
     "assistant.model": "Modelo",

@@ -386,6 +386,8 @@ sealed class Studio : Window
             }
             MinuteRow("assistant.every", () => model.set.assistantEvery, v => { model.set.assistantEvery = v; model.SaveSoon(); }, 1, 60, 1);
             Check(L("assistant.screen"), () => model.set.assistantScreen, v => { model.set.assistantScreen = v; model.SaveSoon(); });
+            Check(L("assistant.proactive"), () => model.set.proactive, v => { model.set.proactive = v; model.SaveSoon(); });
+            var reset = Pill("assistant.proactiveReset", ForgetProactive, false); reset.HorizontalAlignment = HorizontalAlignment.Left; reset.Background = Toy.B("000000", 0.08); side.Children.Add(reset);
             var wiki = Pill("assistant.wiki", OpenAssistantWiki, false); wiki.HorizontalAlignment = HorizontalAlignment.Left; wiki.Background = Toy.B("000000", 0.08); side.Children.Add(wiki);
         }
     }
@@ -455,6 +457,11 @@ sealed class Studio : Window
             catch (Exception ex) { if (!cancel.IsCancellationRequested) Tell(ex.Message); }
             finally { LocalAi.Installing = null; ReloadCursor(); }
         }
+    }
+
+    void ForgetProactive()
+    {
+        try { System.IO.File.Delete(System.IO.Path.Combine(Store.Folder, "assistant", "proactive.json")); } catch { }
     }
 
     void OpenAssistantWiki()

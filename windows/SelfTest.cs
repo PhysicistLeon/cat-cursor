@@ -120,6 +120,8 @@ static class SelfTest
         saved.set.useAutomatic = false; saved.set.automaticModel = null; saved.Save();
         var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.set.quietFullscreen = false; a1.set.quietSystem = false; a1.set.pauseBattery = false; a1.set.pauseIdle = false; a1.set.breakReminder = false; a1.set.breakAfter = 40; a1.set.breakReset = 2; a1.set.pauseAfter = 5; a1.set.assistant = true; a1.set.assistantScreen = false; a1.set.assistantEvery = 15; a1.set.assistantUrl = "http://127.0.0.1:9999/v1"; a1.set.assistantModel = "test-model"; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
         a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3 && !b1.set.quietFullscreen && !b1.set.quietSystem && !b1.set.pauseBattery && !b1.set.pauseIdle && !b1.set.breakReminder && b1.set.breakAfter == 40 && b1.set.breakReset == 2 && b1.set.pauseAfter == 5 && b1.set.assistant && !b1.set.assistantScreen && b1.set.assistantEvery == 15 && b1.set.assistantUrl == "http://127.0.0.1:9999/v1" && b1.set.assistantModel == "test-model"); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
+        var pr = new Model(); pr.set.proactive = false; pr.Save();
+        Check("proactive suggestions setting survives a restart", !new Model().set.proactive);
         byte[] MakeWav()
         {
             using (var ms = new MemoryStream())

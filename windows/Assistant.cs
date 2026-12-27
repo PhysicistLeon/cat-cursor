@@ -217,6 +217,7 @@ sealed class AssistantHost : IDisposable
 
     void HandleProposal(Dictionary<string, object> d)
     {
+        if (!model.set.proactive) return;
         string id = d.ContainsKey("id") ? Convert.ToString(d["id"]) : "";
         string text = d.ContainsKey("text") ? Convert.ToString(d["text"]) : "";
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(text)) return;

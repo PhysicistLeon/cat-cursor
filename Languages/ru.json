@@ -141,6 +141,8 @@
     "assistant.installFailed": "Не удалось установить помощника. Подробности в assistant/host.log.",
     "assistant.yes": "Да",
     "assistant.no": "Нет",
+    "assistant.proactive": "Проактивные предложения",
+    "assistant.proactiveReset": "Забыть проактивные решения",
     "assistant.enable": "Включить помощника",
     "assistant.url": "Адрес LLM (OpenAI API)",
     "assistant.model": "Модель",
