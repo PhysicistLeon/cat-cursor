@@ -51,6 +51,14 @@ static class Program
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
             var model = new Model(); var overlay = new Overlay(model); tray = new Tray(model, overlay, app); var assistant = new AssistantHost(model, overlay);
+            AssistantBall ball = null;
+            assistant.VisibleChanged = show => app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (app.Dispatcher.HasShutdownStarted) return;
+                if (show) { if (ball == null) ball = new AssistantBall(model, assistant); ball.Show(); }
+                else ball?.Hide();
+            }));
+            assistant.Answer = text => app.Dispatcher.BeginInvoke(new Action(() => { if (!app.Dispatcher.HasShutdownStarted) AssistantBall.ShowAnswer(text); }));
             model.Toggled += () => { if (model.set.enabled) overlay.Start(); else overlay.Stop(); };
             if (model.set.enabled) overlay.Start();
             assistant.Start();
@@ -58,7 +66,7 @@ static class Program
             app.SessionEnding += (o, e) => { assistant.Dispose(); overlay.Stop(); model.Save(); };
             var wait = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(tray.OpenStudio)), null, -1, false);
             app.Run();
-            wait.Unregister(null); assistant.Dispose(); overlay.Stop(); model.Save(); tray.Dispose(); return 0;
+            wait.Unregister(null); assistant.Dispose(); try { ball?.Close(); } catch { } overlay.Stop(); model.Save(); tray.Dispose(); return 0;
         }
     }
 

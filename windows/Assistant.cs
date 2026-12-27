@@ -10,8 +10,9 @@ using System.Web.Script.Serialization;
 sealed class AssistantHost : IDisposable
 {
     readonly Model model; readonly Overlay overlay; readonly string dir, configPath, wikiDir, pluginPath;
-    readonly object gate = new object(); Timer timer; Process proc; string lastConfig = "";
+    readonly object gate = new object(); Timer timer; Process proc; string lastConfig = ""; bool wasVisible;
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    public Action<bool> VisibleChanged; public Action<string> Answer;
 
     public AssistantHost(Model m, Overlay o)
     {
@@ -28,10 +29,11 @@ sealed class AssistantHost : IDisposable
             try
             {
                 bool want = model.set.enabled && model.set.assistant;
-                if (!want) { StopProcess(); return; }
-                if (!File.Exists(pluginPath)) return;
+                if (!want) { StopProcess(); UpdateVisible(); return; }
+                if (!File.Exists(pluginPath)) { UpdateVisible(); return; }
                 WriteConfig();
                 if (proc == null || proc.HasExited) StartProcess();
+                UpdateVisible();
             }
             catch (Exception e) { Log(e.GetType().Name + ": " + e.Message); }
         }
@@ -60,7 +62,7 @@ sealed class AssistantHost : IDisposable
     {
         var psi = new ProcessStartInfo(pluginPath, "--config \"" + configPath + "\" --parent " + Process.GetCurrentProcess().Id)
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8
         };
         proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         proc.OutputDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) HandleLine(e.Data); };
@@ -72,12 +74,36 @@ sealed class AssistantHost : IDisposable
         try
         {
             var d = json.Deserialize<Dictionary<string, object>>(line);
-            if (d == null || !(d.ContainsKey("type") && (d["type"] as string) == "say") || !(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
+            if (d == null || !(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
+            string type = d.ContainsKey("type") ? d["type"] as string : null;
+            if (type == "answer") { Answer?.Invoke(text); return; }
+            if (type != "say") return;
             double seconds = 10;
             if (d.ContainsKey("seconds")) { try { seconds = Convert.ToDouble(d["seconds"]); } catch { } }
             overlay.SayExternal(text, (float)seconds);
         }
         catch { }
+    }
+
+    public void SendAsk(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        Send(new Dictionary<string, object> { { "type", "ask" }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)) } });
+    }
+    public void SendSummary() => Send(new Dictionary<string, object> { { "type", "ask" }, { "mode", "summary" } });
+    void Send(Dictionary<string, object> command)
+    {
+        lock (gate)
+        {
+            if (proc == null || proc.HasExited) return;
+            try { proc.StandardInput.WriteLine(json.Serialize(command)); proc.StandardInput.Flush(); } catch { }
+        }
+    }
+    void UpdateVisible()
+    {
+        bool visible = proc != null && !proc.HasExited && !(model.set.quietFullscreen && Fullscreen.Active()) && !(model.set.quietSystem && SystemState.SystemQuietActive());
+        if (visible == wasVisible) return;
+        wasVisible = visible; VisibleChanged?.Invoke(visible);
     }
 
     void StopProcess()
@@ -88,5 +114,5 @@ sealed class AssistantHost : IDisposable
     }
 
     void Log(string message) { try { File.AppendAllText(Path.Combine(dir, "host.log"), DateTime.Now.ToString("s") + " " + message + "\n", Encoding.UTF8); } catch { } }
-    public void Dispose() { lock (gate) { try { timer?.Dispose(); } catch { } timer = null; StopProcess(); } }
+    public void Dispose() { lock (gate) { try { timer?.Dispose(); } catch { } timer = null; StopProcess(); if (wasVisible) { wasVisible = false; VisibleChanged?.Invoke(false); } } }
 }
