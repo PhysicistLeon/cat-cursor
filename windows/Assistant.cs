@@ -144,7 +144,7 @@ sealed class AssistantHost : IDisposable
                 if (want && (!model.set.useAutomatic || model.set.automaticModel == null) && !LocalEndpoint.Allowed(model.set.assistantUrl))
                 {
                     StopProcess(); StopServer(); UpdateVisible();
-                    if (!failedShown) { failedShown = true; overlay.SayExternal("Укажи локальный адрес модели: 127.0.0.1 или [::1].", 12); }
+                    if (!failedShown) { failedShown = true; overlay.SayExternal("Укажи локальный адрес модели: 127.0.0.1, [::1] или частный IP локальной сети.", 12); }
                     return;
                 }
                 if (!want) { StopProcess(); StopServer(); UpdateVisible(); TryOfferInstall(); return; }

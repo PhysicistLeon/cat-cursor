@@ -15,7 +15,7 @@ internal static class CompanionTests
         void Pass(string s) => File.AppendAllText(log, "PASS " + s + Environment.NewLine);
         void Check(bool result, string name) { if (!result) throw new Exception(name); Pass(name); }
         try {
-            Check(LocalEndpoint.Allowed("http://127.0.0.1:8080/v1") && LocalEndpoint.Allowed("http://[::1]:9000") && !LocalEndpoint.Allowed("http://127.0.0.1.example.org/v1") && !LocalEndpoint.Allowed("https://localhost@outside.test"), "local endpoints only");
+            Check(LocalEndpoint.Allowed("http://127.0.0.1:8080/v1") && LocalEndpoint.Allowed("http://[::1]:9000") && LocalEndpoint.Allowed("http://192.168.1.70:8080/v1") && LocalEndpoint.Allowed("http://10.0.0.2/v1") && LocalEndpoint.Allowed("http://172.16.1.2/v1") && !LocalEndpoint.Allowed("http://8.8.8.8/v1") && !LocalEndpoint.Allowed("http://172.32.1.2/v1") && !LocalEndpoint.Allowed("http://192.168.1.70.example.org/v1") && !LocalEndpoint.Allowed("https://localhost@outside.test") && !LocalEndpoint.Allowed("http://127.0.0.1.example.org/v1"), "local and private LAN endpoints only");
             var path = Directory.CreateDirectory(Path.Combine(output, Guid.NewGuid().ToString("N"))).FullName;
             Companion New() => new Companion(path, _ => false, _ => { throw new Exception("no unsolicited output"); }, () => true);
             var subject = New();
