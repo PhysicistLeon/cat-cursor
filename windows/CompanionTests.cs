@@ -19,7 +19,15 @@ internal static class CompanionTests
             var path = Directory.CreateDirectory(Path.Combine(output, Guid.NewGuid().ToString("N"))).FullName;
             Companion New() => new Companion(path, _ => false, _ => { throw new Exception("no unsolicited output"); }, () => true);
             var subject = New();
-            Check(subject.Features.Count == 6 && subject.Handle("напомни через 5 минут демонстрация") == null, "features disabled initially");
+            var args = new System.Collections.Generic.Dictionary<string,object> { ["level"]=20 };
+            var step = new System.Collections.Generic.Dictionary<string,object> { ["tool"]="windows.setVolume", ["args"]=args };
+            var desk = new DesktopActions(path,prompt=>true);
+            Check(desk.Authorize("am.sound",step), "consent to exact step without execution");
+            desk = new DesktopActions(path,prompt=>false);
+            Check(desk.Authorize("am.sound",step) && !desk.Authorize("pm.sound",step), "consent binds step id");
+            args["level"]=80;
+            Check(!desk.Authorize("am.sound",step) && desk.Handle("система громкость 80") == "Отменено.", "changed parameter needs consent");
+            Check(subject.Features.Count == 7 && subject.Handle("напомни через 5 минут демонстрация") == null, "features disabled initially");
             subject.Set("time", true); subject.Set("notes",true);
             Check(subject.Handle("напомни через 5 минут демонстрация") != null && New().Handle("напомни список").Contains("демонстрация"), "chat to persisted reminder");
             Check(subject.Handle("запомни: тестовый секрет") != null && subject.Handle("покажи заметки").Contains("тестовый секрет"), "note created");

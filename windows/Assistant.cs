@@ -253,8 +253,7 @@ sealed class AssistantHost : IDisposable
             { "tool", d.ContainsKey("tool") ? d["tool"] : "" },
             { "args", d.ContainsKey("args") ? d["args"] : new Dictionary<string, object>() }
         };
-        if (!AssistantActions.TryExecute(action, out string error)) Log("action failed: " + error);
-        else Log("automation action executed: " + Convert.ToString(action["tool"]));
+        if (d.TryGetValue("id",out object id) && id is string step) LocalCommands?.ApplyAutomatic(step,action);
     }
 
     void SendCommand(Dictionary<string, object> command)

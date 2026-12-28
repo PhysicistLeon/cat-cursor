@@ -21,6 +21,21 @@ internal sealed class Companion
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     readonly string dir, policy, journal;
     AppPairs apps;
+    DesktopActions desktop;
+    internal void ApplyAutomatic(string step, Dictionary<string,object> action)
+    {
+        if (!AssistantActions.Validate(action,out _)) return;
+        dispatcher.BeginInvoke(new Action(() => {
+            if (busy || Paused || !Enabled("system") || !SuggestionsAllowed() || quiet()) return;
+            busy = true;
+            try {
+                if (desktop == null) desktop = new DesktopActions(dir,prompt => Confirm("system",prompt));
+                if (!desktop.Authorize(step,action) || Paused || !Enabled("system")) return;
+                Audit("system", AssistantActions.TryExecute(action,out _) ? "шаг выполнен" : "ошибка выполнения");
+            } catch (Exception e) { Audit("system",e.GetType().Name); }
+            finally { busy = false; }
+        }));
+    }
     AppDiscovery discovery;
     readonly Func<string,bool> ask;
     readonly Action<string> say;
@@ -57,6 +72,10 @@ internal sealed class Companion
         Add("notes", "Память и история", PetMemory.Help, (n,c) => { var m = new PetMemory(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
         Add("files", "Файлы", SafeFiles.Help, (n,c) => { var m = new SafeFiles(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
         Add("web", "Интернет через MCP", NeoReader.Help, (n,c) => { var m = new NeoReader(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
+        Add("system", "Windows", DesktopActions.Help, (n,c) => {
+            if (desktop == null) desktop = new DesktopActions(dir,c);
+            return new Feature { Handle=desktop.Handle, Tick=(now,running)=>{} };
+        });
         timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(5) };
         timer.Tick += (s,e) => Pulse();
     }
