@@ -27,7 +27,7 @@ internal static class CompanionTests
             Check(desk.Authorize("am.sound",step) && !desk.Authorize("pm.sound",step), "consent binds step id");
             args["level"]=80;
             Check(!desk.Authorize("am.sound",step) && desk.Handle("система громкость 80") == "Отменено.", "changed parameter needs consent");
-            Check(subject.Features.Count == 7 && subject.Handle("напомни через 5 минут демонстрация") == null, "features disabled initially");
+            Check(subject.Features.Count == 7 && subject.Handle("напомни через 5 минут демонстрация").Contains("не выполнена"), "features disabled initially");
             subject.Set("time", true); subject.Set("notes",true);
             Check(subject.Handle("напомни через 5 минут демонстрация") != null && New().Handle("напомни список").Contains("демонстрация"), "chat to persisted reminder");
             Check(subject.Handle("запомни: тестовый секрет") != null && subject.Handle("покажи заметки").Contains("тестовый секрет"), "note created");

@@ -135,6 +135,21 @@ internal sealed class Companion
         if (string.IsNullOrWhiteSpace(input)) return null;
         input = input.Trim();
         if (input == "/help" || input == "возможности") return string.Join("\n\n",Features.Select(f=>f.Title+"\n"+f.Help));
+        if (only == null) {
+            string id = null;
+            switch (input.Split(' ')[0].TrimEnd(':').ToLowerInvariant()) {
+                case "веб": case "нео": id="web"; break;
+                case "напомни": case "напоминания": id="time"; break;
+                case "приложения": id="apps"; break;
+                case "монитор": case "здоровье": id="monitor"; break;
+                case "запомни": case "предпочтение": id="notes"; break;
+                case "файлы": id="files"; break;
+                case "система": id="system"; break;
+            }
+            if (id != null && (!Enabled(id) || Paused || busy))
+                return "Команда не выполнена. Открой «Локальный помощник» в трее, проверь паузу и разрешение «" +
+                    Features.First(f=>f.Id == id).Title + "».";
+        }
         if (busy || Paused) return only == null ? null : "Локальные команды на паузе или выполняется другая операция.";
         busy = true;
         try {

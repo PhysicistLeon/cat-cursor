@@ -22,6 +22,7 @@ internal sealed class CompanionPanel : Window
     {
         companion = owner; Title = "Cat Cursor · Локальный помощник"; Width = 860; Height = 620; MinWidth = 680; MinHeight = 480;
         Background = new SolidColorBrush(Color.FromRgb(251,248,240)); FontSize = 14; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        input.ToolTip = "Введите команду по примеру выше. Результат появится в поле над строкой ввода.";
         var root = new DockPanel { Margin = new Thickness(18) }; Content = root;
         DockPanel.SetDock(pause,Dock.Top); root.Children.Add(pause);
         sections.Width = 245; sections.Margin = new Thickness(0,0,18,0); root.Children.Add(sections);
@@ -84,7 +85,11 @@ internal sealed class CompanionPanel : Window
         try {
             var names = content.Text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length>0).ToArray();
             if (names.Any(n=>n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || n.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))) throw new ArgumentException("Нужны имена процессов без пути и .exe");
-            File.WriteAllLines(companion.Exclusions,names);
+            Directory.CreateDirectory(Path.GetDirectoryName(companion.Exclusions));
+            string temp = companion.Exclusions + ".new";
+            File.WriteAllLines(temp,names);
+            if (File.Exists(companion.Exclusions)) File.Replace(temp,companion.Exclusions,null);
+            else File.Move(temp,companion.Exclusions);
             MessageBox.Show(this,"Сохранено. При наличии исключений снимки экрана отключены. Прежние записи сохраняются.",Title);
         } catch (Exception ex) { MessageBox.Show(this,ex.Message,Title); }
     }
