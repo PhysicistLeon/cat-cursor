@@ -36,6 +36,42 @@ sealed class AssistantHost : IDisposable
     readonly Queue<string> pending = new Queue<string>();
     public Action<bool> VisibleChanged; public Action<string, string> Answer; public Action<int, int, int, int> AdviceArea;
     public Action<Dictionary<string, object>, Dictionary<string, object>> ApplyPatch;
+    public Action<bool> OnlineChanged;
+    volatile bool online; int probing; DateTime nextProbe;
+    public bool Online => online;
+    void SetOnline(bool value)
+    {
+        if (online == value) return;
+        online = value;
+        try { OnlineChanged?.Invoke(value); } catch { }
+    }
+    void ProbeSoon(string url, string key)
+    {
+        if (DateTime.UtcNow < nextProbe || Interlocked.CompareExchange(ref probing, 1, 0) != 0) return;
+        nextProbe = DateTime.UtcNow.AddSeconds(5);
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            bool ok = false;
+            try { ok = Probe(url, key); } catch { }
+            finally { Interlocked.Exchange(ref probing, 0); }
+            SetOnline(ok && model.set.assistant && model.set.enabled);
+        });
+    }
+    static bool Probe(string url, string key)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        try
+        {
+            if (!LocalEndpoint.Allowed(url)) return false;
+            var endpointUri = new UriBuilder(url.TrimEnd('/') + "/models");
+            if (endpointUri.Host == "localhost") endpointUri.Host = "127.0.0.1";
+            var req = System.Net.WebRequest.CreateHttp(endpointUri.Uri);
+            req.AllowAutoRedirect = false; req.Proxy = null; req.Timeout = req.ReadWriteTimeout = 800; req.Method = "GET";
+            if (!string.IsNullOrEmpty(key)) req.Headers["Authorization"] = "Bearer " + key;
+            using (var resp = (System.Net.HttpWebResponse)req.GetResponse()) return (int)resp.StatusCode < 400;
+        }
+        catch (System.Net.WebException e) { e.Response?.Dispose(); return false; }
+    }
 
     public AssistantHost(Model m, Overlay o)
     {
@@ -60,7 +96,7 @@ sealed class AssistantHost : IDisposable
             try { if (!server.HasExited) server.Kill(); } catch (Exception e) { Log(e.Message); }
             server.Dispose(); server = null;
         }
-        ready = false; running = null;
+        ready = false; running = null; SetOnline(false);
     }
 
     bool PrepareServer(AiChoice selected)
@@ -131,6 +167,7 @@ sealed class AssistantHost : IDisposable
                 }
                 WriteConfig();
                 if (proc == null || proc.HasExited) StartProcess();
+                ProbeSoon(ready ? endpoint : model.set.assistantUrl, ready ? token : model.set.assistantKey);
                 UpdateVisible();
             }
             catch (Exception e) { Log(e.GetType().Name + ": " + e.Message); }

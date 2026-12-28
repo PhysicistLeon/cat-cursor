@@ -17,7 +17,7 @@ sealed class AssistantBall : Window
     readonly Pic ballView; readonly DispatcherTimer anim = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
     readonly Stopwatch clock = Stopwatch.StartNew();
     double vx, vy, rotation, lastMs, lastDragMs, travelStartMs;
-    bool dragging, moved;
+    bool dragging, moved, online;
     Point dragStartCursor, dragStartWindow, travelFrom, travelTarget;
     bool traveling;
 
@@ -28,13 +28,13 @@ sealed class AssistantBall : Window
 
     public AssistantBall(Model m, AssistantHost h, Action showChat)
     {
-        model = m; host = h; openChat = showChat; Title = Lang.L("assistant.title"); Width = 52; Height = 52; WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        model = m; host = h; openChat = showChat; online = h.Online; Title = Lang.L("assistant.title"); Width = 52; Height = 52; WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Focusable = false;
         ballView = new Pic(52, 52, (g, z) =>
         {
             g.DrawEllipse(new SolidColorBrush(Color.FromArgb(42, 0, 0, 0)), null, new Point(26, 31), 18, 7);
             Toy.Ball(g, 26, 26, 18, Model.Red ? "C23A54" : "E5B437", rotation);
-            g.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(20, 20, 20)), 1.2), new Point(36, 14), 3.2, 3.2);
+            g.DrawEllipse(new SolidColorBrush(online ? Color.FromRgb(46, 184, 114) : Color.FromRgb(160, 166, 170)), new Pen(new SolidColorBrush(Color.FromRgb(20, 20, 20)), 1.2), new Point(36, 14), 3.2, 3.2);
         }) { ToolTip = Lang.L("assistant.title") };
         Content = ballView;
         anim.Tick += (s, e) => Tick();
@@ -44,6 +44,8 @@ sealed class AssistantBall : Window
         MouseLeftButtonUp += Up;
         MouseRightButtonDown += (s, e) => { OpenMenu(); e.Handled = true; };
     }
+
+    public void SetOnline(bool value) { if (online == value) return; online = value; ballView.InvalidateVisual(); }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
