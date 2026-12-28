@@ -11,7 +11,9 @@ using System.Windows.Forms;
 sealed class BubbleLayer : IDisposable
 {
     readonly Layer win = new Layer(false);
-    Surface surf; string key = ""; int w, h; bool shown;
+    Surface surf; string key = ""; int w, h; bool shown; Rectangle bounds;
+    public Rectangle Bounds => bounds;
+    public bool Shown => shown;
 
     public void Show(string text, float fontPx, float dpi, Rectangle work, int anchorX, int anchorY, float alpha)
     {
@@ -22,11 +24,12 @@ sealed class BubbleLayer : IDisposable
         if (surf == null) { Hide(); return; }
         int x = Math.Max(work.Left + 4, Math.Min(work.Right - w - 4, anchorX - w / 2));
         int y = Math.Max(work.Top + 4, Math.Min(work.Bottom - h - 4, anchorY - h));
+        bounds = new Rectangle(x, y, w, h);
         if (!shown) { win.Show(true); win.Raise(); shown = true; }
         win.Present(x, y, alpha);
     }
 
-    public void Hide() { if (shown) { win.Show(false); shown = false; } }
+    public void Hide() { if (shown) { win.Show(false); shown = false; } bounds = Rectangle.Empty; }
     public Bitmap Preview(string text, float fontPx, float dpi, int maxTextWidth)
     {
         Build(text, fontPx, dpi, maxTextWidth, 100000);

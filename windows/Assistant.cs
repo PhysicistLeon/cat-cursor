@@ -211,9 +211,34 @@ sealed class AssistantHost : IDisposable
             }
             double seconds = 10;
             if (d.ContainsKey("seconds")) { try { seconds = Convert.ToDouble(d["seconds"]); } catch { } }
-            overlay.SayExternal(text, (float)seconds);
+            Action<string> rated = null;
+            if (TryGetAdviceRating(d, out string adviceId))
+                rated = vote => SendCommand(AdviceFeedbackCommand(adviceId, vote));
+            overlay.SayExternal(text, (float)seconds, rated);
         }
         catch { }
+    }
+
+    internal static bool TryGetAdviceRating(Dictionary<string, object> d, out string adviceId)
+    {
+        adviceId = null;
+        if (d == null) return false;
+        string type = d.ContainsKey("type") ? d["type"] as string : null;
+        if (type != "say") return false;
+        string text = d.ContainsKey("text") ? d["text"] as string : null;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        bool rateable = false;
+        if (d.ContainsKey("rateable")) { try { rateable = Convert.ToBoolean(d["rateable"]); } catch { } }
+        if (!rateable) return false;
+        string id = d.ContainsKey("id") ? Convert.ToString(d["id"]) : "";
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        adviceId = id.Trim();
+        return true;
+    }
+
+    internal static Dictionary<string, object> AdviceFeedbackCommand(string adviceId, string vote)
+    {
+        return new Dictionary<string, object> { { "type", "adviceFeedback" }, { "id", adviceId ?? "" }, { "vote", vote ?? "" } };
     }
 
     void ShowPrompt(string text, Action<bool> answered)

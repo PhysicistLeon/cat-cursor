@@ -56,7 +56,7 @@ sealed class Overlay
     readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>();
     public Follower follower; public Yarn yarn;
     public volatile bool HasYarn, Quiet;
-    string pendingSay; float pendingSaySeconds; DateTime pendingSayAt;
+    string pendingSay; float pendingSaySeconds; DateTime pendingSayAt; Action<string> pendingSayVote;
     /// Self-test only: replaces the real mouse, and sees every finished frame.
     public Func<double, MouseSample?> script; public Func<Hearing> hearing = Reach.Now; public Action<double, Surface, Follower> watch; public Action done;
     public Exception failed;
@@ -71,11 +71,11 @@ sealed class Overlay
     public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
     public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(Quiet); });
     /// Called by the assistant host from another thread: show a speech bubble when the cat is not hidden.
-    public void SayExternal(string text, float seconds)
+    public void SayExternal(string text, float seconds, Action<string> onVote = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
         string clipped = text.Length > 260 ? text.Substring(0, 260) : text;
-        todo.Enqueue(() => { pendingSay = clipped; pendingSaySeconds = Math.Max(3f, Math.Min(30f, seconds)); pendingSayAt = DateTime.UtcNow; });
+        todo.Enqueue(() => { pendingSay = clipped; pendingSaySeconds = Math.Max(3f, Math.Min(30f, seconds)); pendingSayAt = DateTime.UtcNow; pendingSayVote = onVote; });
     }
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
@@ -83,12 +83,13 @@ sealed class Overlay
     void Loop()
     {
         Native.timeBeginPeriod(1);
-        using (var win = new Layer(false)) using (var ears = new Ears()) using (var bubble = new BubbleLayer())
+        using (var win = new Layer(false)) using (var ears = new Ears()) using (var bubble = new BubbleLayer()) using (var rating = new AdviceRating())
         {
             yarn = new Yarn(); follower = new Follower(); follower.anim.separateBubble = true; Quiet = false; var rest = new RestReminder();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false, paused = false; uint lastInput = 0; string pointer = "";
+            Action<string> currentSayVote = null, ratingVote = null; bool ratingClosed = false; Rectangle? frozenBubble = null; Rectangle frozenWork = Rectangle.Empty; float frozenDpi = 0f;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -137,6 +138,7 @@ sealed class Overlay
                         follower.anim.loudness = 0.65f;
                         follower.anim.say = Lang.L("rest.message", "minutes", rest.Minutes.ToString());
                         follower.anim.sayMax = 8f; follower.anim.sayLeft = 8f;
+                        currentSayVote = null; ratingVote = null; ratingClosed = false; frozenBubble = null; rating.Hide();
                         follower.anim.play(Act.meow, true);
                         model.Sound(Act.meow);
                         rest.Clear();
@@ -144,13 +146,26 @@ sealed class Overlay
                 }
                 bool showReminder = follower.anim.sayLeft > 0;
                 bool hide = away || (paused && !showReminder);
-                if (pendingSay != null && (DateTime.UtcNow - pendingSayAt).TotalSeconds > 120) pendingSay = null;
+                if (pendingSay != null && (DateTime.UtcNow - pendingSayAt).TotalSeconds > 120) { pendingSay = null; pendingSayVote = null; }
                 if (script == null && pendingSay != null && !Quiet && !hide && follower.anim.sayLeft <= 0)
                 {
                     follower.anim.loudness = 0.65f;
                     follower.anim.say = pendingSay; follower.anim.sayMax = pendingSaySeconds; follower.anim.sayLeft = pendingSaySeconds;
                     follower.anim.play(Act.meow, true);
                     pendingSay = null;
+                    currentSayVote = pendingSayVote; pendingSayVote = null;
+                    Action<string> adviceHandler = currentSayVote;
+                    ratingVote = adviceHandler == null ? null : new Action<string>(vote =>
+                    {
+                        ratingClosed = true; currentSayVote = null; ratingVote = null; frozenBubble = null;
+                        adviceHandler(vote);
+                    });
+                    ratingClosed = false; frozenBubble = null; rating.Hide();
+                }
+                if (string.IsNullOrEmpty(follower.anim.say))
+                {
+                    if (frozenBubble is Rectangle) { frozenBubble = null; ratingClosed = false; rating.Hide(); }
+                    if (currentSayVote != null) { currentSayVote = null; ratingClosed = false; ratingVote = null; }
                 }
                 if (script == null && !Quiet && !hide && follower.cue is Act cue) model.Sound(cue);
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
@@ -171,12 +186,15 @@ sealed class Overlay
                 else win.Present(left, bottom - h, 0);
                 if (script == null && !Quiet && !hide && !PolicyState.HideEffects)
                 {
-                    string bubbleText = null; float fontPx = 0, bubbleAlpha = 0;
+                    string bubbleText = null; float fontPx = 0, bubbleAlpha = 0; bool adviceBubble = false;
+                    bool frozen = frozenBubble is Rectangle;
+                    float bubbleDpi = frozen ? frozenDpi : (float)S;
                     if (!string.IsNullOrEmpty(follower.anim.say))
                     {
-                        bubbleText = follower.anim.say; fontPx = 14f * (float)model.set.messageSize * (float)S;
+                        bubbleText = follower.anim.say; fontPx = 14f * (float)model.set.messageSize * bubbleDpi;
                         float shown = follower.anim.sayMax - follower.anim.sayLeft;
                         bubbleAlpha = Math.Min(1f, shown / 0.15f) * Math.Min(1f, follower.anim.sayLeft / 0.4f);
+                        adviceBubble = currentSayVote != null;
                     }
                     else if (follower.anim.act == Act.meow && follower.anim.t >= 0.02f)
                     {
@@ -186,14 +204,52 @@ sealed class Overlay
                     }
                     if (bubbleText != null && bubbleAlpha > 0.01f)
                     {
-                        var screenPoint = new Point((int)(follower.pos.x * S), (int)(-follower.pos.y * S));
-                        var area = Screen.FromPoint(screenPoint).WorkingArea;
-                        int anchorX = (int)(follower.pos.x * S), anchorY = (int)(y0 - (Rig.CanvasH - 28) * z);
-                        bubble.Show(bubbleText, Math.Max(8f, fontPx), (float)S, area, anchorX, anchorY, bubbleAlpha);
+                        Rectangle area; int anchorX, anchorY;
+                        if (frozen)
+                        {
+                            Rectangle fb = frozenBubble.Value;
+                            area = frozenWork;
+                            anchorX = fb.Left + fb.Width / 2;
+                            anchorY = fb.Bottom;
+                        }
+                        else
+                        {
+                            var screenPoint = new Point((int)(follower.pos.x * S), (int)(-follower.pos.y * S));
+                            area = Screen.FromPoint(screenPoint).WorkingArea;
+                            anchorX = (int)(follower.pos.x * S); anchorY = (int)(y0 - (Rig.CanvasH - 28) * z);
+                        }
+                        bubble.Show(bubbleText, Math.Max(8f, fontPx), bubbleDpi, area, anchorX, anchorY, bubbleAlpha);
+                        if (adviceBubble && currentSayVote != null && !ratingClosed)
+                        {
+                            if (bubbleAlpha >= 0.99f && follower.anim.sayLeft > 0.4f)
+                            {
+                                if (!(frozenBubble is Rectangle))
+                                {
+                                    frozenBubble = bubble.Bounds;
+                                    frozenWork = area;
+                                    frozenDpi = (float)S;
+                                }
+                                if (frozenBubble is Rectangle && ratingVote != null) rating.Show(bubble.Bounds, frozenWork, frozenDpi, ratingVote);
+                            }
+                            else
+                            {
+                                rating.Hide();
+                                if (frozenBubble is Rectangle || follower.anim.sayLeft <= 0.4f) ratingClosed = true;
+                            }
+                        }
+                        else rating.Hide();
                     }
-                    else bubble.Hide();
+                    else
+                    {
+                        bubble.Hide(); rating.Hide();
+                        if (currentSayVote != null) { ratingClosed = true; currentSayVote = null; ratingVote = null; frozenBubble = null; }
+                    }
                 }
-                else bubble.Hide();
+                else
+                {
+                    bubble.Hide(); rating.Hide();
+                    if (currentSayVote != null || frozenBubble is Rectangle) { ratingClosed = true; currentSayVote = null; ratingVote = null; frozenBubble = null; }
+                }
                 if (Quiet || hide) yarn.SetQuiet(true); else { yarn.SetQuiet(false); yarn.Step(dt, at, m.left, S); }
                 HasYarn = yarn.Present;
 
