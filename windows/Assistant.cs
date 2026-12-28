@@ -79,7 +79,7 @@ sealed class AssistantHost : IDisposable
         {
             if (DateTime.UtcNow > deadline) throw new TimeoutException("llama-server");
             var req = System.Net.WebRequest.CreateHttp(endpoint + "/models");
-            req.Proxy = null; req.Timeout = req.ReadWriteTimeout = 500;
+            req.AllowAutoRedirect = false; req.Proxy = null; req.Timeout = req.ReadWriteTimeout = 500;
             req.Headers["Authorization"] = "Bearer " + token;
             try { using (req.GetResponse()) ready = true; }
             catch (System.Net.WebException e) { e.Response?.Dispose(); return false; }
@@ -105,6 +105,12 @@ sealed class AssistantHost : IDisposable
             {
                 if (disposed) return;
                 bool want = model.set.enabled && model.set.assistant;
+                if (want && (!model.set.useAutomatic || model.set.automaticModel == null) && !LocalEndpoint.Allowed(model.set.assistantUrl))
+                {
+                    StopProcess(); StopServer(); UpdateVisible();
+                    if (!failedShown) { failedShown = true; overlay.SayExternal("Укажи локальный адрес модели: 127.0.0.1 или [::1].", 12); }
+                    return;
+                }
                 if (!want) { StopProcess(); StopServer(); UpdateVisible(); TryOfferInstall(); return; }
                 if (!File.Exists(pluginPath)) { StopProcess(); StopServer(); UpdateVisible(); return; }
                 try
@@ -183,6 +189,7 @@ sealed class AssistantHost : IDisposable
                 if (d.ContainsKey("hideEffects")) { try { effects = Convert.ToBoolean(d["hideEffects"]); } catch { } }
                 PolicyState.Set(sounds, advice, effects); return;
             }
+            if ((type == "proposal" || type == "action") && (LocalCommands?.Paused == true || !model.set.proactive)) return;
             if (type == "proposal") { HandleProposal(d); return; }
             if (type == "action") { ExecutePluginAction(d); return; }
             if (!(d.ContainsKey("text") && d["text"] is string text) || string.IsNullOrWhiteSpace(text)) return;
@@ -226,8 +233,14 @@ sealed class AssistantHost : IDisposable
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(text)) return;
         if (PolicyState.MuteAdvice || PolicyState.HideEffects || promptOpen) return;
         if ((model.set.quietFullscreen && Fullscreen.Active()) || (model.set.quietSystem && SystemState.SystemQuietActive())) return;
+        if (d.TryGetValue("action", out var raw))
+        {
+            if (!(raw is Dictionary<string,object> proposal) || !AssistantActions.Validate(proposal,out _)) return;
+            text += "\n" + json.Serialize(proposal);
+        }
         ShowPrompt(text, yes => {
             bool ok = true; string error = "";
+            if (!model.set.proactive || LocalCommands?.Paused == true) yes = false;
             if (yes && d.ContainsKey("action") && d["action"] is Dictionary<string, object> action) ok = AssistantActions.TryExecute(action, out error);
             if (!ok) Log("proactive action failed: " + error);
             SendCommand(new Dictionary<string, object> { { "type", "choice" }, { "id", id }, { "choice", yes ? "yes" : "no" }, { "ok", ok } });
@@ -295,9 +308,18 @@ sealed class AssistantHost : IDisposable
         }) { IsBackground = true }.Start();
     }
 
+    public Companion LocalCommands;
     public void SendAsk(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
+        if (LocalCommands != null && LocalCommands.Advisory(text, out string mode, out string body))
+        {
+            if (body == null) { Answer?.Invoke("Нет доступных данных. Проверь разрешения локального помощника.", "chat"); return; }
+            Send("chat", new Dictionary<string, object> { { "type", "ask" }, { "mode", mode }, { "textB64", Convert.ToBase64String(Encoding.UTF8.GetBytes(body)) } });
+            return;
+        }
+        var local = LocalCommands?.Handle(text);
+        if (local != null) { Answer?.Invoke(local, "chat"); return; }
         var state = new Dictionary<string, object>
         {
             { "settings", new Dictionary<string, object>
@@ -326,7 +348,7 @@ sealed class AssistantHost : IDisposable
     {
         lock (gate)
         {
-            if (proc == null || proc.HasExited) return;
+            if (proc == null || proc.HasExited) { Answer?.Invoke("Локальная модель не подключена.",kind); return; }
             lock (pending) pending.Enqueue(kind);
             try { proc.StandardInput.WriteLine(json.Serialize(command)); proc.StandardInput.Flush(); }
             catch { lock (pending) pending.Clear(); }

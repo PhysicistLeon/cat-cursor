@@ -27,6 +27,7 @@ static class Program
         {
             if (After("--sheet") is string sheet) { Still.Sheet(sheet); Toys.Sheet(Path.ChangeExtension(sheet, null) + "-toys.png"); return 0; }
             if (After("--icon") is string icon) { Still.Ico(Style.Builtins[0], icon); return 0; }
+            if (After("--companiontest") is string companionOutput) return CompanionTests.Run(companionOutput) ? 0 : 1;
             if (After("--logictest") is string log) return SelfTest.Logic(log) ? 0 : 1;
             if (After("--screentest") is string shots) return SelfTest.Screen(shots) ? 0 : 1;
             if (After("--studiotest") is string win) return SelfTest.StudioTest(win) ? 0 : 1;
@@ -51,6 +52,21 @@ static class Program
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
             var model = new Model(); var overlay = new Overlay(model); tray = new Tray(model, overlay, app); var assistant = new AssistantHost(model, overlay);
+            var companion = new Companion(Path.Combine(Store.Folder, "assistant"),
+                prompt => System.Windows.MessageBox.Show(prompt, "Cat Cursor · Подтверждение",
+                    System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question,
+                    System.Windows.MessageBoxResult.No) == System.Windows.MessageBoxResult.Yes,
+                text => overlay.SayExternal(text, 14),
+                () => !model.set.enabled || overlay.Quiet || PolicyState.HideEffects || PolicyState.MuteAdvice);
+            companion.SuggestionsAllowed = () => model.set.proactive;
+            assistant.LocalCommands = companion;
+            CompanionPanel panel = null;
+            tray.OpenCompanion = () => {
+                if (panel == null) { panel = new CompanionPanel(companion); panel.Closed += (s,e) => panel = null; }
+                panel.Show(); panel.WindowState = System.Windows.WindowState.Normal; panel.Activate();
+            };
+            companion.Start();
+            app.Exit += (s,e) => companion.Stop();
             AssistantBall ball = null; AssistantChatWindow chat = null;
             Action openChat = () =>
             {
@@ -122,11 +138,13 @@ sealed class Tray : NativeWindow, IDisposable
         var s = model.Current; if (drawn == s.Key) return; drawn = s.Key;
         using (var b = Still.Head(s, Math.Max(16, SystemInformation.SmallIconSize.Width))) { var h = b.GetHicon(); icon.Icon = Icon.FromHandle(h); if (handle != IntPtr.Zero) Native.DestroyIcon(handle); handle = h; }
     }
+    public Action OpenCompanion;
     void Fill(ToolStripItemCollection l)
     {
         void Add(string t, Action a, bool on = false, string keys = null, bool ok = true) => l.Add(new ToolStripMenuItem(t, null, (s, e) => a()) { Checked = on, ShortcutKeyDisplayString = keys, Enabled = ok });
         l.Clear();
         Add(Lang.L(model.set.enabled ? "menu.off" : "menu.on"), () => model.Toggle(!model.set.enabled), false, "Ctrl+Alt+Shift+C"); l.Add(new ToolStripSeparator());
+        Add("Локальный помощник…", () => OpenCompanion?.Invoke());
         var styles = new ToolStripMenuItem(Lang.L("menu.style")); ((ToolStripDropDownMenu)styles.DropDown).ImageScalingSize = new Size(28, 28);
         foreach (var s in model.All) { string id = s.id; styles.DropDownItems.Add(new ToolStripMenuItem(s.Title.Replace("&", "&&"), Studio.ThumbPicture(s, 56), (o, e) => model.Select(id)) { Checked = id == model.Current.id }); }
         l.Add(styles);
