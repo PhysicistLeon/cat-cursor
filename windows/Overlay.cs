@@ -79,6 +79,8 @@ sealed class Overlay
     }
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
+    // Keep the rating callback alive through the bubble fade-in; drop it only when the say finished.
+    internal static bool KeepAdvicePending(string say, float sayLeft) => !string.IsNullOrEmpty(say) && sayLeft > 0.4f;
 
     void Loop()
     {
@@ -242,7 +244,7 @@ sealed class Overlay
                     else
                     {
                         bubble.Hide(); rating.Hide();
-                        if (currentSayVote != null) { ratingClosed = true; currentSayVote = null; ratingVote = null; frozenBubble = null; }
+                        if (currentSayVote != null && !KeepAdvicePending(follower.anim.say, follower.anim.sayLeft)) { ratingClosed = true; currentSayVote = null; ratingVote = null; frozenBubble = null; }
                     }
                 }
                 else

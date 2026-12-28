@@ -21,6 +21,8 @@ static class AdviceRatingTests
         {
             Check("labels are Russian", AdviceRating.UsefulText == "Полезно" && AdviceRating.NotUsefulText == "Не полезно");
             Check("vote tokens are stable", AdviceRating.UsefulVote == "useful" && AdviceRating.NotUsefulVote == "not-useful");
+            Check("advice survives fade-in frame before its buttons appear", Overlay.KeepAdvicePending("Сделай перерыв", 3f));
+            Check("finished advice releases its rating callback", !Overlay.KeepAdvicePending("Сделай перерыв", 0.3f) && !Overlay.KeepAdvicePending(null, 3f));
 
             var work = new Rectangle(0, 0, 1920, 1080);
             var bubble = new Rectangle(400, 300, 420, 120);
