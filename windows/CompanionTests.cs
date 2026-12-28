@@ -31,6 +31,7 @@ internal static class CompanionTests
             Check(New().Paused && subject.Handle("напомни список","time").Contains("паузе"), "pause persists");
             subject.Set("pause",false); subject.Set("notes",false);
             Check(!New().Enabled("notes"), "permission revoked");
+            AppDiscovery.Check(path); Pass("app discovery: multi-day, restart and dedup");
             Render(subject,Path.Combine(output,"panel.png")); Pass("panel rendering");
             Reminders.SelfTest(); Pass("Reminders");
             HealthWatch.SelfTest(); Pass("HealthWatch");

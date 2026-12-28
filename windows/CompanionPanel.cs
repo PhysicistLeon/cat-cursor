@@ -11,6 +11,7 @@ internal sealed class CompanionPanel : Window
     readonly ListBox sections = new ListBox { FontSize = 15, BorderThickness = new Thickness(0), Padding = new Thickness(5) };
     readonly TextBlock heading = new TextBlock { FontSize = 21, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     readonly CheckBox permission = new CheckBox { Content = "Разрешить эту возможность", Margin = new Thickness(0,12,0,10) };
+    readonly CheckBox discover = new CheckBox { Content = "Искать пары и среди недобавленных программ (имена процессов)", Margin = new Thickness(0,0,0,10) };
     readonly CheckBox pause = new CheckBox { Content = "Пауза локальных команд и правил", Margin = new Thickness(0,0,0,16) };
     readonly TextBox content = Box(), input = Box(), result = Box();
     readonly Button send = new Button { Content = "Выполнить", Padding = new Thickness(14,7,14,7), IsDefault = true, Margin = new Thickness(8,0,0,0) };
@@ -30,6 +31,8 @@ internal sealed class CompanionPanel : Window
         var right = new DockPanel(); root.Children.Add(right);
         DockPanel.SetDock(heading,Dock.Top); right.Children.Add(heading);
         DockPanel.SetDock(permission,Dock.Top); right.Children.Add(permission);
+        DockPanel.SetDock(discover,Dock.Top); right.Children.Add(discover);
+        discover.Click += (s,e) => Change("discover",discover.IsChecked == true);
         var row = new DockPanel { Margin = new Thickness(0,10,0,0) }; DockPanel.SetDock(row,Dock.Bottom); right.Children.Add(row);
         DockPanel.SetDock(send,Dock.Right); row.Children.Add(send); input.IsReadOnly = false; input.MaxHeight = 80; row.Children.Add(input);
         result.Height = 125; result.Margin = new Thickness(0,10,0,0); DockPanel.SetDock(result,Dock.Bottom); right.Children.Add(result);
@@ -51,6 +54,9 @@ internal sealed class CompanionPanel : Window
     {
         var f = Feature;
         pause.IsChecked = companion.Paused; permission.IsChecked = f != null && companion.Enabled(f.Id);
+        discover.IsChecked = companion.Enabled("discover");
+        discover.Visibility = f?.Id == "apps" ? Visibility.Visible : Visibility.Collapsed;
+        discover.IsEnabled = permission.IsChecked == true;
         permission.Visibility = f == null ? Visibility.Collapsed : Visibility.Visible;
         input.Visibility = result.Visibility = f == null ? Visibility.Collapsed : Visibility.Visible;
         send.Visibility = f != null || Extra == 2 ? Visibility.Visible : Visibility.Collapsed;

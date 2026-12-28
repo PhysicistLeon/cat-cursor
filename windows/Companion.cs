@@ -20,6 +20,8 @@ internal sealed class Companion
     readonly Queue<string> messages = new Queue<string>();
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     readonly string dir, policy, journal;
+    AppPairs apps;
+    AppDiscovery discovery;
     readonly Func<string,bool> ask;
     readonly Action<string> say;
     readonly Func<bool> quiet;
@@ -50,7 +52,7 @@ internal sealed class Companion
         catch (UnauthorizedAccessException) { enabled.Clear(); }
         paused = enabled.Contains("pause");
         Add("time", "Напоминания", Reminders.Help, (n,c) => { var m = new Reminders(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
-        Add("apps", "Приложения и привычки", AppPairs.Help, (n,c) => { var m = new AppPairs(dir,n,c) { CanSuggest = CanSuggest, Launched = () => Audit("apps","автозапуск") }; return new Feature { Handle=m.Handle, Tick=m.Tick }; });
+        Add("apps", "Приложения и привычки", AppPairs.Help, (n,c) => { var m = apps = new AppPairs(dir,n,c) { CanSuggest = CanSuggest, Launched = () => Audit("apps","автозапуск") }; return new Feature { Handle=m.Handle, Tick=m.Tick }; });
         Add("monitor", "Состояние компьютера", HealthWatch.Help, (n,c) => { var m = new HealthWatch(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
         Add("notes", "Память и история", PetMemory.Help, (n,c) => { var m = new PetMemory(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
         Add("files", "Файлы", SafeFiles.Help, (n,c) => { var m = new SafeFiles(dir,n,c); return new Feature { Handle=m.Handle, Tick=m.Tick }; });
@@ -75,7 +77,7 @@ internal sealed class Companion
     }
     internal void Set(string id, bool on)
     {
-        if (id != "pause" && !Features.Any(f => f.Id == id)) throw new ArgumentException(nameof(id));
+        if (id != "pause" && id != "discover" && !Features.Any(f => f.Id == id)) throw new ArgumentException(nameof(id));
         var updated = new HashSet<string>(enabled);
         if (on) updated.Add(id); else updated.Remove(id);
         Directory.CreateDirectory(dir);
@@ -83,6 +85,7 @@ internal sealed class Companion
         if (File.Exists(policy)) File.Replace(temp,policy,null); else File.Move(temp,policy);
         enabled.Clear(); enabled.UnionWith(updated); paused = enabled.Contains("pause");
         if (id == "web" && !on) lastWeb = null;
+        if (id == "discover" || id == "apps" || id == "pause") discovery?.Reset();
         messages.Clear(); Audit(id,on ? "включено" : "выключено"); Changed?.Invoke();
     }
     void Audit(string id,string verb)
@@ -145,14 +148,26 @@ internal sealed class Companion
         busy = true;
         try {
             var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var visible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var ids = Enabled("apps") && Enabled("discover") && SuggestionsAllowed() ? AppDiscovery.VisibleProcesses() : null;
             if (Enabled("time") || Enabled("apps") || Enabled("monitor") || Enabled("web")) {
                 var exclude = new HashSet<string>(File.Exists(Exclusions) ? File.ReadAllLines(Exclusions) : Array.Empty<string>(),StringComparer.OrdinalIgnoreCase);
                 foreach (var p in Process.GetProcesses()) using(p) {
-                    try { string name = p.ProcessName; if (!exclude.Contains(name) && !exclude.Contains(name+".exe")) running.Add(name); }
+                    try {
+                        string name = p.ProcessName;
+                        if (exclude.Contains(name) || exclude.Contains(name+".exe")) continue;
+                        running.Add(name);
+                        if (ids != null && ids.Contains((uint)p.Id)) visible.Add(name.ToLowerInvariant());
+                    }
                     catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
                 }
             }
             var now = DateTime.Now;
+            if (ids != null && apps != null) {
+                if (discovery == null) discovery = new AppDiscovery(dir, msg => Receive("apps",msg), CanSuggest);
+                if (visible.Any(apps.OwnStart)) discovery.Reset();
+                else discovery.Observe(now,visible,apps.Trusted);
+            }
             foreach (var f in Features) if (Enabled(f.Id)) {
                 try { f.Tick(now,running); } catch (Exception e) { Audit(f.Id,e.GetType().Name); }
             }

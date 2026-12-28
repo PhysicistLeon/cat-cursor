@@ -118,6 +118,8 @@ internal sealed class AppPairs
     internal Func<AppEntry,bool> MatchesProcess = SameExecutable;
     internal Func<bool> CanSuggest = () => true;
     internal Action Launched;
+    internal bool Trusted(string name) => byProcess.ContainsKey(name);
+    internal bool OwnStart(string name) => autoLaunched.ContainsKey(name);
     static bool SameExecutable(AppEntry entry)
     {
         bool found = false;
